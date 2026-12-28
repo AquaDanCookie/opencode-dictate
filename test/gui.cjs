@@ -723,7 +723,7 @@ async function main() {
   await test("settings page renders rows, loads data and switches engines", async () => {
     const host = await boot()
     const spec = host.calls.settingsPage.spec
-    assertEqual(spec.title, "Dictado por voz")
+    assertEqual(spec.title, "OpenCode Dictate")
     let tree = spec.render(view)
     await flush(10)
     tree = spec.render(view)

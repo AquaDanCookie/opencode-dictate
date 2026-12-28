@@ -2,19 +2,24 @@
   <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-icon.png" width="88" alt="OpenCode Voice Dictation">
 </p>
 
-<h1 align="center">Voice dictation for OpenCode</h1>
+<h1 align="center">OpenCode Dictate</h1>
 
 <p align="center">
   <strong>Dictate the prompt. Hear the answer. Never leave the editor.</strong><br>
   Windows · Linux · macOS · 99 dictation languages · local-first
 </p>
 
-<p align="center">
-  <a href="https://www.npmjs.com/package/opencode-voice-dictation"><img alt="npm version" src="https://img.shields.io/npm/v/opencode-voice-dictation?color=8b7cf6"></a>
-  <a href="https://www.npmjs.com/package/opencode-voice-dictation"><img alt="npm downloads" src="https://img.shields.io/npm/dm/opencode-voice-dictation"></a>
-  <a href="https://github.com/evious/opencode-voice-dictation/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/evious/opencode-voice-dictation/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/evious/opencode-voice-dictation/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/evious/opencode-voice-dictation"></a>
-</p>
+A fork of [opencode-voice-dictation](https://github.com/evious/opencode-voice-dictation)
+by evious (Fran Carlos), used under the [MIT license](LICENSE).
+
+**Changed in this fork:** the desktop app shows only the Dictate button above the
+prompt. The Read and Terms buttons are gone; `Ctrl+Shift+L` still reads the last
+response, and vocabulary terms are in Settings → OpenCode Dictate.
+
+**Installing this fork:** run `npm install --ignore-scripts` in this folder, then
+add its path to `plugins` in the global `opencode.jsonc`. It is not on npm: the
+`opencode-dictate` package there is a different project. The install and update
+commands, links and screenshots below are from the original project.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-hero.png" alt="Dictate and Read pills above the OpenCode composer" width="100%">
