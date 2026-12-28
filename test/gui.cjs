@@ -652,9 +652,8 @@ async function main() {
 
   await test("window half registers pills, commands and the settings page", async () => {
     const host = await boot()
-    assertEqual(host.calls.pills.length, 3, "pills")
-    assertEqual(host.calls.pills.map((entry) => entry.spec.id).join(","), "dictate,read,terms", "pill registration order")
-    assertEqual(host.calls.pills.map((entry) => entry.spec.order).join(","), "0,1,2", "pill order")
+    assertEqual(host.calls.pills.length, 1, "pills")
+    assertEqual(host.calls.pills.map((entry) => entry.spec.id).join(","), "dictate", "only the dictate pill")
     assertEqual(host.calls.commands.length, 6, "commands")
     assert(host.calls.settingsPage && host.calls.settingsPage.spec.id === "voice-dictation", "settings page")
     const commandIds = host.calls.commands.map((entry) => entry.spec.id)
@@ -669,8 +668,6 @@ async function main() {
     let host = await boot({ processRun: null })
     const pill = (id) => host.calls.pills.find((entry) => entry.spec.id === id).spec
     assertEqual(pill("dictate").show().label, "Dictar")
-    assertEqual(pill("read").show().label, "Leer")
-    assertEqual(pill("terms").show({ sessionId: "ses_1", directory: "C:\\proj" }), null)
 
     pill("dictate").run()
     await flush()
@@ -681,7 +678,7 @@ async function main() {
     assert(host.calls.composer.focus > 0, "focus composer")
   })
 
-  await test("read pill reads the last assistant message with Edge audio", async () => {
+  await test("read command reads the last assistant message with Edge audio", async () => {
     let resolvePlay
     const host = await boot({
       playBytes: () =>
@@ -689,23 +686,19 @@ async function main() {
           resolvePlay = resolve
         }),
     })
-    const pill = (id) => host.calls.pills.find((entry) => entry.spec.id === id).spec
-    pill("read").run()
+    const read = host.calls.commands.find((entry) => entry.spec.id === "read").spec
+    read.run()
     await flush(10)
     assert(host.calls.rpc.some((call) => call.kind === "http" && call.path.includes("/api/session/ses_1/message?type=assistant&order=desc&limit=1")), "message list call")
     assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.rpcId === "voice-dictation.voice" && call.method === "edgeSpeak"), "edgeSpeak call")
     assertEqual(host.calls.audio.playBytes.length, 1)
     assertEqual(host.calls.audio.playBytes[0].mime, "audio/mpeg")
     assertEqual(Buffer.from(host.calls.audio.playBytes[0].bytes).toString(), "mp3-bytes")
-    const speaking = pill("read").show()
-    assertEqual(speaking.label, "Leyendo…")
-    assert(speaking.rows && speaking.rows.some((row) => row.id === "pause"), "pause row")
-    speaking.rows.find((row) => row.id === "pause").run()
-    assert(host.calls.audio.pause >= 1, "paused audio")
-    assertEqual(pill("read").show().label, "Pausado")
-    resolvePlay(true)
+    const stops = host.calls.audio.stop || 0
+    read.run()
+    assert((host.calls.audio.stop || 0) > stops, "running read again stops the audio")
+    resolvePlay(false)
     await flush(10)
-    assertEqual(pill("read").show().label, "Leer")
   })
 
   await test("system voices read with Audio.SpeakAsync", async () => {
@@ -750,22 +743,6 @@ async function main() {
     for (const id of ["whispercpp-model", "whispercpp-language", "whispercpp-threads", "whispercpp-ffmpeg", "whispercpp-install", "whispercpp-test"]) {
       assert(whisperRows.includes(id), `missing whispercpp row ${id}`)
     }
-    const termsPill = host.calls.pills.find((entry) => entry.spec.id === "terms").spec
-    const termsView = termsPill.show({ sessionId: "ses_1", directory: "C:\\proj" })
-    assert(termsView && termsView.label === "Términos", "terms pill visible for whispercpp")
-    assert(typeof termsPill.renderMenu === "function", "terms pill exposes renderMenu")
-    assert(typeof termsPill.run !== "function" || termsPill.renderMenu, "terms pill click opens menu")
-    const termsMenu = termsPill.renderMenu(view, { sessionId: "ses_1", directory: "C:\\proj" })
-    assert(termsMenu && termsMenu.children.length === 2, "terms menu has global and project options")
-    termsMenu.children[0].props.onPress()
-    await flush(5)
-    assertEqual(host.calls.prompts.length, 1)
-    assertEqual(host.calls.prompts[0].initial, "")
-    termsMenu.children[1].props.onPress()
-    await flush(5)
-    assertEqual(host.calls.prompts.length, 2)
-    assertEqual(host.calls.prompts[1].initial, "")
-
     engineRow.children[0].props.onChange({ value: "system" })
     await flush(10)
     tree = spec.render(view)
@@ -818,7 +795,7 @@ async function main() {
     assert(host.calls.confirms.length >= 3, "delete confirm missing")
     assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "piperDeleteVoice" && call.input.voice === "mi_voz"), "piperDeleteVoice")
 
-    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    const read = host.calls.commands.find((entry) => entry.spec.id === "read").spec
     read.run()
     await flush(30)
     assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "piperSpeak" && call.input.voice === "mi_voz"), "piperSpeak")
@@ -833,7 +810,7 @@ async function main() {
     tree = spec.render(view)
     findRow(tree, "tts-engine").children[0].props.onChange({ value: "piper" })
     await flush(10)
-    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    const read = host.calls.commands.find((entry) => entry.spec.id === "read").spec
     read.run()
     await flush(30)
     assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "piperSpeak" && call.input.voice === "mi_voz"), "fallback piperSpeak missing")
@@ -901,7 +878,7 @@ async function main() {
     tree = spec.render(view)
     findRow(tree, "tts-engine").children[0].props.onChange({ value: "piper" })
     await flush(10)
-    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    const read = host.calls.commands.find((entry) => entry.spec.id === "read").spec
     read.run()
     await flush(30)
     assert(
@@ -923,7 +900,7 @@ async function main() {
     tree = spec.render(view)
     findRow(tree, "tts-engine").children[0].props.onChange({ value: "piper" })
     await flush(10)
-    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    const read = host.calls.commands.find((entry) => entry.spec.id === "read").spec
     read.run()
     await flush(30)
     const calls = host.calls.rpc.filter((call) => call.kind === "rpc" && call.method === "piperSpeak")
@@ -944,7 +921,7 @@ async function main() {
       },
       playBytes: () => new Promise(() => {}),
     })
-    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    const read = host.calls.commands.find((entry) => entry.spec.id === "read").spec
     read.run()
     await flush(60)
     const texts = host.calls.rpc
@@ -972,7 +949,7 @@ async function main() {
         return Promise.resolve(true)
       },
     })
-    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    const read = host.calls.commands.find((entry) => entry.spec.id === "read").spec
     read.run()
     await flush(30)
     const initialCalls = host.calls.rpc.filter((call) => call.kind === "rpc" && call.method === "edgeSpeak")
@@ -1008,7 +985,7 @@ async function main() {
       assistantText: `Primera frase. ${words}`,
       playBytes: () => new Promise((resolve) => resolves.push(resolve)),
     })
-    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    const read = host.calls.commands.find((entry) => entry.spec.id === "read").spec
     read.run()
     await flush(30)
 

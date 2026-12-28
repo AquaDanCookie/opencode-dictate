@@ -6,7 +6,7 @@ const { createSpeaker } = require("./speaker")
 const { createSettings } = require("./settings")
 const { sendVoiceTypingShortcut, startSystemSpeech, diagnoseSystemSpeech } = require("./dictation")
 const { errorMessage } = require("./errors")
-const { buildHotwords, buildWhisperPrompt, mergeTerms, termCount } = require("./terms")
+const { buildHotwords, buildWhisperPrompt, mergeTerms } = require("./terms")
 const { baseLanguage } = require("./languages")
 
 function makeStore(raw, defaults) {
@@ -560,50 +560,6 @@ module.exports = plugin.defineWindow((ctx) => {
     })()
   }
 
-  const readActions = () => {
-    if (!speaker.speaking()) {
-      return [{ id: "start", label: t("read.idle"), icon: "speaker", run: read }]
-    }
-
-    const paused = speaker.paused()
-    const actions = [
-      { id: "restart", label: t("read.restart"), icon: "restart", run: () => void speaker.restart() },
-    ]
-
-    if (speaker.canPause()) {
-      actions.push({
-        id: "pause",
-        label: paused ? t("read.resume") : t("read.pause"),
-        icon: paused ? "play" : "pause",
-        run: () => speaker.togglePause(),
-      })
-    }
-
-    actions.push({ id: "stop", label: t("read.stop"), icon: "stop", run: () => speaker.cancel() })
-    return actions
-  }
-
-  const editTerms = async (target, directory) => {
-    const current =
-      target === "global" ? prefs.get().terms || "" : (prefs.get().projectTerms || {})[directory] || ""
-    const value = await Dialog.PromptAsync({
-      title: target === "global" ? t("terms.global") : t("terms.project"),
-      body: t("terms.description"),
-      placeholder: t("terms.placeholder"),
-      initial: current,
-      confirmLabel: t("terms.save"),
-    })
-    if (value === undefined || value === null) return
-
-    if (target === "global") {
-      patchPrefs({ terms: value })
-    } else {
-      patchPrefs({
-        projectTerms: { ...(prefs.get().projectTerms || {}), [directory]: value },
-      })
-    }
-  }
-
   /** @returns {ComposerPillView | undefined} */
   const view = () => {
     const mode = engine.get().mode
@@ -669,89 +625,11 @@ module.exports = plugin.defineWindow((ctx) => {
     return { label: t("pill.idle"), icon: "mic", title: t("pill.title") }
   }
 
-  /** @returns {ComposerPillView} */
-  const readView = () => {
-    const speaking = speaker.speaking()
-    const paused = speaker.paused()
-    /** @type {ComposerPillRow[]} */
-    const rows = speaking
-      ? readActions().map((action) => ({
-          id: action.id,
-          label: action.label,
-          icon: action.icon,
-          tone: action.id === "stop" ? "danger" : undefined,
-          run: action.run,
-        }))
-      : []
-
-    return {
-      label: speaking ? (paused ? t("read.paused") : t("read.speaking")) : t("read.idle"),
-      icon: "speaker",
-      tone: speaking ? "success" : undefined,
-      title: t("read.title"),
-      rows: rows.length > 0 ? rows : undefined,
-    }
-  }
-
-  const termsView = (props) => {
-    const mode = engine.get().mode
-    if (mode !== "whisper" && mode !== "whispercpp") return null
-
-    return {
-      label: t("terms.short"),
-      icon: "terms",
-      title: t("terms.title"),
-    }
-  }
-
-  const termsMenu = (_view, props) => {
-    const mode = engine.get().mode
-    if (mode !== "whisper" && mode !== "whispercpp") return null
-
-    const directory = props && props.directory ? props.directory : ""
-    return ui.col({ gap: 4, w: "full" }, [
-      ui.button({
-        key: "global",
-        text: `${t("terms.global")} (${termCount(prefs.get().terms)})`,
-        icon: "terms",
-        variant: "ghost",
-        w: "full",
-        onPress: () => {
-          void editTerms("global", directory)
-        },
-      }),
-      ui.button({
-        key: "project",
-        text: `${t("terms.project")} (${termCount((prefs.get().projectTerms || {})[directory])})`,
-        icon: "terms",
-        variant: "ghost",
-        w: "full",
-        onPress: () => {
-          void editTerms("project", directory)
-        },
-      }),
-    ])
-  }
-
   ctx.AddComposerPill({
     id: "dictate",
     order: 0,
     show: () => view(),
     run: () => toggle(),
-  })
-
-  ctx.AddComposerPill({
-    id: "read",
-    order: 1,
-    show: () => readView(),
-    run: () => read(),
-  })
-
-  ctx.AddComposerPill({
-    id: "terms",
-    order: 2,
-    show: termsView,
-    renderMenu: termsMenu,
   })
 
   let readingOverlayMinimized = false
