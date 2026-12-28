@@ -126,6 +126,15 @@ export class TranscribeWorker {
     })
   }
 
+  /** Whether the native library works on this computer. */
+  async probe(): Promise<boolean> {
+    try {
+      return (await this.request<{ backends: number }>({ op: "probe" })).backends > 0
+    } catch {
+      return false
+    }
+  }
+
   load(file: string, backend: string): Promise<WorkerModel> {
     return this.request({ op: "load", file, backend })
   }

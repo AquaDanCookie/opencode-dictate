@@ -70,6 +70,8 @@ type TuiSettings = {
   threads: number
   nemotronModel: string
   chunkMs: number
+  /** A new install that has not picked its dictation model yet. */
+  setup?: boolean
 }
 
 type Active = {
@@ -127,7 +129,7 @@ export default Plugin.define({
       language: optionString("language", DEFAULT_LANGUAGE),
       maxSeconds: Math.max(5, Math.min(300, Math.round(optionNumber("maxSeconds", DEFAULT_MAX_SECONDS)))),
       insert: optionString("insert", "auto"),
-      engine: optionString("engine", "edge"),
+      engine: optionString("engine", "system"),
       voice: optionString("voice", DEFAULT_VOICE),
       piperVoice: optionString("piperVoice", ""),
       piperPython: optionString("piperPython", ""),
@@ -154,6 +156,7 @@ export default Plugin.define({
         ? optionString("nemotronModel", "cohere-nano")
         : "cohere-nano",
       chunkMs: Math.max(80, Math.min(2000, Math.round(optionNumber("chunkMs", 240)))),
+      setup: !["dictation", "model", "nemotronModel"].some((key) => key in context.options),
     }
 
     const [settings, updateSettings] = context.storage.store<TuiSettings>("settings", { initial })
@@ -191,6 +194,9 @@ export default Plugin.define({
         })
         return
       }
+
+      // The system voice needs no list, and the Edge one comes from the internet.
+      if (settings.engine === "system") return
 
       let list: TuiVoice[] = []
 
@@ -282,6 +288,7 @@ export default Plugin.define({
     let transcribing = false
     let prepared = false
     let preparedNemotron = false
+    let settingUp = false
     let ffmpegCommand = "ffmpeg"
     let pasteHintShown = false
     let status: StatusController | undefined
@@ -344,6 +351,40 @@ export default Plugin.define({
           finish()
         }
       })
+    }
+
+    /** On a new install, picks the best local model for this computer and downloads it. */
+    const setUpDictation = async () => {
+      if (!settings.setup || !(isWin || isLinux)) return
+      const pick = (await rpc.recommendedDictation({ language: voiceLocale() })) as { engine: string; model: string }
+      const nemotron = pick.engine === "nemotron"
+      await updateSettings((draft) => {
+        draft.setup = false
+        draft.dictation = pick.engine
+        if (nemotron) draft.nemotronModel = pick.model
+        else draft.model = pick.model
+      })
+
+      const input = { model: pick.model }
+      const status = (await (nemotron ? rpc.nemotronStatus(input) : rpc.whisperCppStatus(input))) as {
+        installed: boolean
+      }
+      if (status.installed) return
+
+      toast(nemotron ? "Descargando Nemotron…" : "Descargando whisper.cpp…", "info")
+      settingUp = true
+      try {
+        const result = (await (nemotron ? rpc.nemotronInstall(input) : rpc.whisperCppInstall(input))) as {
+          ok: boolean
+          model: string
+        }
+        // If it failed, the first dictation offers the download again.
+        if (result.ok) {
+          toast(tr(nemotron ? "Nemotron instalado: {model}" : "whisper.cpp instalado: {model}", input), "success")
+        }
+      } finally {
+        settingUp = false
+      }
     }
 
     const ensureWhisperCpp = async (): Promise<boolean> => {
@@ -600,6 +641,11 @@ export default Plugin.define({
       const route = ui.router.current()
       if (route.type !== "session") {
         toast("Abre una sesión para dictar en el prompt.", "warning")
+        return
+      }
+
+      if (settingUp) {
+        toast(settings.dictation === "nemotron" ? "Descargando Nemotron…" : "Descargando whisper.cpp…", "info")
         return
       }
 
@@ -1833,6 +1879,7 @@ export default Plugin.define({
     })
     status.setLocale(settings.locale === "auto" ? baseLocale : settings.locale)
     void chooseVoiceForLanguage(voiceLocale()).catch(() => {})
+    void setUpDictation().catch(() => {})
 
     context.keymap.layer(() => ({
       mode: "global",

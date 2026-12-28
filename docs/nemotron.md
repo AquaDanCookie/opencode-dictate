@@ -52,14 +52,14 @@ whisper.cpp or WhisperX.
 ## Requirements
 
 - **OpenCode Desktop 2.6.1+** on Windows, Linux or macOS (plugin `0.24.x` for OpenCode 2.5.x or older).
-- **ffmpeg**. The plugin can install it with `winget` on Windows,
+- **ffmpeg**, only to dictate in the terminal. The plugin can install it with `winget` on Windows,
   `pkexec`/`apt-get` on Linux, or Homebrew on macOS.
 - **Windows**: Microsoft Visual C++ 2015–2022 Redistributable (x64), version
-  14.40 or newer.
+  14.40 or newer. Without it, a new install uses whisper.cpp.
 - **Optional GPU**: the npm build uses the **Vulkan** backend on Windows/Linux
   and **Metal** on Apple Silicon. If neither is available it falls back to CPU.
 - **macOS**: microphone permission in **System Settings → Privacy & Security →
-  Microphone → OpenCode**. Install ffmpeg with `brew install ffmpeg`.
+  Microphone → OpenCode**.
 - **Internet the first time** to download the GGUF from Hugging Face.
 
 ## Install from Settings

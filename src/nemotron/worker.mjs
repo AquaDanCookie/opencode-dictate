@@ -2,16 +2,21 @@
  * Runs transcribe.cpp in its own process, so a crash in the native library or
  * the GPU driver does not take the OpenCode server down.
  *
- * Protocol: one JSON object per line. `{id, op: "load", file, backend}` and
+ * Protocol: one JSON object per line. `{id, op: "probe"}`, `{id, op: "load", file, backend}` and
  * `{id, op: "transcribe", pcm, language, style}` answer `{id, ok, ...}`.
  */
 import { createInterface } from "node:readline"
-import { TranscribeModel } from "transcribe-cpp"
+import { getAvailableBackendsAsync, TranscribeModel } from "transcribe-cpp"
 
 let model
 let loaded = ""
 
 const operations = {
+  /** Starts the compute backends, which is where an unsupported computer fails. */
+  async probe() {
+    return { backends: (await getAvailableBackendsAsync()).length }
+  },
+
   async load({ file, backend }) {
     const key = `${backend}:${file}`
     if (loaded !== key) {

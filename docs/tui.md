@@ -195,11 +195,11 @@ After the first multi-line dictation, the plugin shows a reminder.
 ### Windows
 
 - OpenCode TUI on Windows.
-- Win+H available (Windows 11) for the default dictation mode.
-- Optional `whisper.cpp`: download it from `/ajustes-voz` or Desktop Settings.
-  It requires `ffmpeg`; the TUI offers to install it with `winget`.
+- The dictation model downloads by itself the first time. Win+H (Windows 11,
+  online) is available in `/ajustes-voz`.
+- `ffmpeg` to record. The TUI offers to install it with `winget`.
 - A microphone the app can access.
-- For read-aloud, Edge (online), System.Speech (SAPI), or Piper if you install `piper-tts` and voices in Desktop Settings.
+- For read-aloud, System.Speech (SAPI, the default), Edge (online), or Piper if you install `piper-tts` and voices in Desktop Settings.
 - `/pausar` and `/pausa` work with Edge; SAPI has no real pause.
 
 ### Linux
@@ -211,15 +211,15 @@ After the first multi-line dictation, the plugin shows a reminder.
   ```bash
   sudo apt install -y ffmpeg
   ```
-- A whisper.cpp model. The TUI can download it the first time you dictate, or
-  from OpenCode Desktop Settings.
+- A dictation model. The TUI downloads the best one for the computer the first time
+  it starts, and shares it with OpenCode Desktop.
 - Text insertion:
   - X11 (Xubuntu): `sudo apt install -y xdotool xclip`.
   - Wayland: `wtype` and `wl-clipboard`.
   - WSL: uses the Windows clipboard through `powershell.exe`.
 - Read-aloud:
-  - `ffplay` (comes with `ffmpeg`) or `mpv`.
-  - Fallback without Edge: `spd-say` (`speech-dispatcher`) or `espeak-ng`.
+  - `spd-say` (`speech-dispatcher`) or `espeak-ng` for the system voice, the default.
+  - `ffplay` (comes with `ffmpeg`) or `mpv` for Edge and Piper.
     ```bash
     sudo apt install -y speech-dispatcher espeak-ng
     ```
@@ -287,7 +287,7 @@ them with `/ajustes-voz`:
       "language": "auto",
       "maxSeconds": 60,
       "insert": "auto",
-      "engine": "edge",
+      "engine": "system",
       "voice": "es-ES-XimenaNeural",
       "rate": 1,
       "skipCode": true,
@@ -309,7 +309,7 @@ them with `/ajustes-voz`:
 | `terms` | empty | Global vocabulary for whisper.cpp. Comma-separated function names, flags, paths and product names. Project terms are stored per workspace in the TUI store. |
 | `maxSeconds` | 60 | Recording limit (5–300). |
 | `insert` | `auto` | `auto`, `type`, `clipboard`, or `append`. |
-| `engine` | `edge` | `edge`, `system`, or `piper` for read-aloud. |
+| `engine` | `system` | `system`, `edge` (online), or `piper` for read-aloud. |
 | `voice` | empty | Edge voice. Empty picks a voice for `readLanguage`. |
 | `piperVoice` | empty | Installed Piper voice id. Empty picks a voice for `readLanguage`. |
 | `piperPython` | empty | Python executable/path used to run Piper. Empty tries `python3`/`python`. |
@@ -317,7 +317,7 @@ them with `/ajustes-voz`:
 | `skipCode` | true | Skips code blocks when reading. |
 | `locale` | `auto` | Interface language (`auto`, `es`, `en`, `pt`, `ru`, `zh`, `fr`). The value chosen in `/ajustes-voz` is shared with Desktop and takes precedence. |
 | `readLanguage` | `auto` | Language used to choose the reading voice. `auto` follows the interface language in the TUI. |
-| `dictation` | `winh` | Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or `nemotron`. |
+| `dictation` | chosen for the computer | Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or `nemotron`. |
 | `micDevice` | empty | Windows only. DirectShow microphone name; empty uses the first device. |
 | `threads` | 0 | whisper.cpp threads. `0` uses about 80% of the available CPUs (max 16); override with 2–16. |
 | `nemotronModel` | `cohere-nano` | Cohere or Nemotron GGUF model (`cohere-nano`, `q8_0`, `q5_k_m`, `q4_k_m`). |

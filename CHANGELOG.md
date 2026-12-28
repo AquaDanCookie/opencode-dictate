@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.26.2-dictate.4] (2026-12-28)
+
+### Added
+
+- A new install picks the best dictation model the computer can run and downloads
+  it. The Dictate button shows the progress. If you already chose an engine, it
+  does not change.
+
+### Fixed
+
+- Every dropdown in **Settings → OpenCode Dictate** opened at the top of the page.
+  They now open where you click.
+- A download that took more than five minutes reported an error even when it
+  finished.
+
+### Changed
+
+- The plugin uses the internet once, to download the dictation model. Read-aloud
+  uses the system voice by default instead of Microsoft's online voices, which you
+  can still choose in Settings. If you already used them, nothing changes.
+- On Windows, new installs dictate with a local model instead of Win+H, which needs
+  internet.
+- OpenCode Desktop no longer needs `ffmpeg` to dictate.
+
 ## [0.26.2-dictate.3] (2026-12-28)
 
 ### Added

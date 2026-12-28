@@ -16,6 +16,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   const { id, op, file, pcm } = JSON.parse(line)
   if (file === "crash") process.abort()
   if (file === "bad") console.log(JSON.stringify({ id, ok: false, error: "bad model" }))
+  else if (op === "probe") console.log(JSON.stringify({ id, ok: true, backends: 1 }))
   else if (op === "load") console.log(JSON.stringify({ id, ok: true, backend: "test", languages: ["en"], pid: process.pid }))
   else console.log(JSON.stringify({ id, ok: true, text: String(Buffer.from(pcm, "base64").length), language: "en" }))
 }
@@ -43,6 +44,16 @@ test("reports a crash and starts again on the next request", async () => {
   await assert.rejects(worker.load("crash", "auto"), WorkerExit)
   assert.equal((await worker.load("model", "auto")).backend, "test")
   worker.stop()
+})
+
+test("a library that cannot start means the computer is not supported", async () => {
+  const worker = new TranscribeWorker(script)
+  assert.equal(await worker.probe(), true)
+  worker.stop()
+
+  const broken = join(dir, "broken.mjs")
+  writeFileSync(broken, "process.abort()")
+  assert.equal(await new TranscribeWorker(broken).probe(), false)
 })
 
 test("stops when idle", async () => {

@@ -471,6 +471,20 @@ export const VoiceRpc = {
         additionalProperties: false,
       },
     },
+    recommendedDictation: {
+      input: {
+        type: "object",
+        properties: { language: { type: "string" } },
+        required: ["language"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { engine: { type: "string" }, model: { type: "string" } },
+        required: ["engine", "model"],
+        additionalProperties: false,
+      },
+    },
     nemotronWarm: {
       input: {
         type: "object",

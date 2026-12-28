@@ -30,9 +30,9 @@
 - `Ctrl+Shift+L` still reads the last response, and vocabulary terms are in
   **Settings → OpenCode Dictate**.
 - The plugin is called OpenCode Dictate in Settings.
-- Cohere Transcribe 2 Nano is available as a local dictation model. It is the
-  one to use for English and 13 other languages, see
-  [Better accuracy](#better-accuracy).
+- Dictation runs on your computer by default. A new install downloads the best
+  model the computer can run, see [The dictation model](#the-dictation-model).
+- Read-aloud uses the system voice by default, not Microsoft's online voices.
 - Dictated text stays on one line with whisper.cpp.
 
 The terminal part, the engines and the voices are the same as in the original by
@@ -49,7 +49,7 @@ Linux (macOS uses the same file):
 
 ```bash
 mkdir -p ~/.config/opencode/plugin-sources
-tar xzf opencode-dictate-v0.26.2-dictate.3-linux.tar.gz -C ~/.config/opencode/plugin-sources
+tar xzf opencode-dictate-v0.26.2-dictate.4-linux.tar.gz -C ~/.config/opencode/plugin-sources
 cd ~/.config/opencode/plugin-sources/opencode-dictate
 npm install --omit=dev --ignore-scripts
 ```
@@ -58,7 +58,7 @@ Windows, in PowerShell:
 
 ```powershell
 $plugins = "$HOME\.config\opencode\plugin-sources"
-Expand-Archive opencode-dictate-v0.26.2-dictate.3-windows.zip $plugins -Force
+Expand-Archive opencode-dictate-v0.26.2-dictate.4-windows.zip $plugins -Force
 cd $plugins\opencode-dictate
 npm.cmd install --omit=dev --ignore-scripts
 ```
@@ -81,19 +81,26 @@ different project.
 To update, unpack a newer release over the folder and run the `npm install` line
 again.
 
-## Better accuracy
+## The dictation model
 
-On Linux the default is whisper.cpp with `base-q5_1`, the smallest model. If it
-gets words wrong, change this in **Settings → OpenCode Dictate**:
+The first time the plugin runs, it picks the best model your computer can run and
+downloads it. The Dictate button shows the progress. After that, dictation works
+without internet and your audio never leaves the computer.
 
-1. **Dictation engine**: `Cohere / Nemotron (local)`.
-2. **Model**: `Cohere Transcribe 2 Nano`, then **Download engine** (503 MB).
+| Your computer | Model |
+|---|---|
+| 6 GB of memory and 4 CPU threads or more | Cohere Transcribe 2 Nano (503 MB) |
+| The same, in a language Cohere does not have | Nemotron `Q5_K_M` (560 MB) or whisper.cpp `small-q5_1` (180 MB) |
+| Less than that, or under 2 GB of free disk | whisper.cpp `base-q5_1` (57 MB) |
 
-It punctuates, leaves out "um" and "uh", and uses the GPU through Vulkan or Metal
-when there is one. Audio stays on your computer. It covers English, French,
-German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese,
-Korean, Vietnamese and Arabic. For other languages use Nemotron or a larger
-whisper.cpp model.
+A graphics card is not required. The plugin uses it through Vulkan or Metal when
+there is one. If the download fails, it is tried again the next time OpenCode
+starts. If you already chose an engine before, the plugin keeps it.
+
+Cohere punctuates and leaves out "um" and "uh". It covers English, French, German,
+Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean,
+Vietnamese and Arabic. You can change the model at any time in **Settings →
+OpenCode Dictate**.
 
 Measured on 40 English clips with a Ryzen 5 5600X and an RTX 3060:
 
@@ -115,9 +122,9 @@ can pick the unprocessed device in **Settings → OpenCode Dictate → Microphon
 > keep OpenCode on the current version). On OpenCode 2.5.x or older use the
 > previous plugin line `0.24.x`. See [Compatibility](#compatibility).
 
-- **Dictation**: click the pill and Windows 11 voice typing (Win+H) opens,
-  writing into the prompt with its neural engine. You can also use the offline
-  `System.Speech` engine from Settings.
+- **Dictation**: click the pill, speak, and click it again. The text appears in the
+  prompt. It runs on your computer. On Windows you can switch to Windows 11 voice
+  typing (Win+H) or `System.Speech` in Settings.
 - **Read aloud**: press `Ctrl+Shift+L` and the last response is spoken. In Desktop, an
   overlay shows the full transcript, highlights the word being read, and lets
   you click any word to continue from there.
@@ -136,8 +143,9 @@ can pick the unprocessed device in **Settings → OpenCode Dictate → Microphon
 - **No clipboard on Desktop**: read-aloud uses `composer.insert()` at the cursor
   position, without stealing focus or simulating `Ctrl+V`. The Linux TUI can use
   the clipboard to insert dictation when there is no prompt API.
-- **Natural speech**: Edge neural voices in every language Microsoft offers, with
-  fallback to system voices when there is no internet.
+- **Reading voices**: the voices installed on your system by default. Piper
+  (offline) and Edge neural voices (online, they send the text to Microsoft) are
+  available in Settings.
 - **Multilingual**: dictation with whisper.cpp and WhisperX covers 99 languages,
   Nemotron covers its 32 production locales, and Edge read-aloud covers the
   locales Microsoft offers. The default is Automatic, which follows OpenCode's
@@ -145,22 +153,22 @@ can pick the unprocessed device in **Settings → OpenCode Dictate → Microphon
 - **Local WhisperX (advanced)**: dictation with WhisperX in WSL and an NVIDIA
   GPU. See [the guide](docs/whisperx.md).
 - **Windows, Linux and macOS**: the app declares `os: ["windows", "linux",
-  "macos"]`. macOS currently uses Nemotron Streaming locally; the TUI is still
+  "macos"]`. macOS uses Cohere / Nemotron locally; the TUI is still
   Windows/Linux-only.
 
 > **First run:** after installing, approve the plugin when OpenCode asks to
 > enable it (it lists its source and the `process`, `microphone` and
 > `server-write` capabilities). If it is not listed, open
-> **Settings → Extensions → Plugins** and press **Reload**. Then open
-> **Settings → OpenCode Dictate** to choose the engine and download
-> whisper.cpp/ffmpeg if needed. On Windows, Win+H works without downloading
-> anything. In the TUI, use `/ajustes-voz`.
+> **Settings → Extensions → Plugins** and press **Reload**. The plugin then
+> downloads its dictation model, and the Dictate button shows the progress. To
+> change the engine, open **Settings → OpenCode Dictate**, or `/ajustes-voz` in
+> the TUI.
 
 ## Screenshots
 
 The settings page in OpenCode Desktop, shown at its defaults on Linux:
 
-![OpenCode Dictate settings, with the language, microphone, engine and model options](images/dictate-settings.png?v=1)
+![OpenCode Dictate settings, with the language, microphone, engine and model options](images/dictate-settings.png?v=2)
 
 ## Languages
 
@@ -191,22 +199,19 @@ The settings page in OpenCode Desktop, shown at its defaults on Linux:
 ## First run
 
 You do not need to edit `opencode.json` or install whisper.cpp by hand. The
-plugin can download the engine, model, and ffmpeg from its own settings.
+plugin downloads its model the first time it runs.
 
 | Environment | First steps |
 |---|---|
-| **Windows Desktop** | Win+H works out of the box. For local/offline dictation: **Settings → OpenCode Dictate → Dictation engine → `whisper.cpp` → Install ffmpeg → Download engine → Check**. |
-| **Linux Desktop** | `whisper.cpp` is the default engine. Open **Settings → OpenCode Dictate**, press **Install ffmpeg** if needed, choose a model, press **Download engine**, then **Check**. |
-| **Windows TUI** | Open `/ajustes-voz` → **Motor de dictado** → `whisper.cpp`. Install ffmpeg, choose the microphone, and press **Install whisper.cpp**. Win+H remains the zero-setup option. |
-| **Linux TUI** | Open `/ajustes-voz` and check/install whisper.cpp and ffmpeg. The first `/dictado` also offers to download what is missing. |
-| **Nemotron (Desktop/TUI)** | Settings → OpenCode Dictate → `Cohere / Nemotron (local)` → **Download engine**. Desktop and TUI transcribe the recording on stop (batch). |
-| **macOS Desktop** | Install `ffmpeg` with `brew install ffmpeg`, grant microphone access, choose `Cohere / Nemotron (local)`, and download the model. Apple Silicon uses Metal; Intel uses CPU. |
+| **Windows Desktop** | Approve the plugin and wait for the download. Win+H is still available in **Settings → OpenCode Dictate → Dictation engine**; it needs internet. |
+| **Linux Desktop** | Approve the plugin and wait for the download. |
+| **Windows TUI** | The model downloads by itself. Recording needs `ffmpeg`, which the first `/dictado` offers to install. |
+| **Linux TUI** | The model downloads by itself. The first `/dictado` offers to install `ffmpeg` if it is missing. |
+| **macOS Desktop** | Approve the plugin, grant microphone access and wait for the download. Apple Silicon uses Metal; Intel uses CPU. |
 
-**Desktop downloads only when you press the button.** The TUI offers a download
-dialog when you dictate without the engine installed.
-
-The first download needs internet. Binaries come from the official
-`ggml-org/whisper.cpp` releases and models from Hugging Face. Audio stays local.
+Only the first download needs internet. Models come from Hugging Face, and the
+whisper.cpp program from the official `ggml-org/whisper.cpp` releases. Audio stays
+local. You can cancel the download in **Settings → OpenCode Dictate**.
 
 ## TUI (terminal)
 
@@ -247,23 +252,21 @@ or native `whisper.cpp`, selected in `/ajustes-voz`.
 
 **Linux**: the TUI records with `ffmpeg` (PulseAudio/ALSA) or `arecord`,
 transcribes with whisper.cpp over RPC, and inserts the text into the prompt.
-Read-aloud uses Edge and `ffplay`/`mpv`; if Edge fails, it uses `spd-say` or
-`espeak-ng`. The OpenCode server must run on Linux for these Linux paths.
+Read-aloud uses `spd-say` or `espeak-ng`, or Edge with `ffplay`/`mpv` if you
+choose it. The OpenCode server must run on Linux for these Linux paths.
 
 Linux requirements:
 
 ```bash
 sudo apt install -y ffmpeg xdotool xclip
-# optional, for the fallback voice:
+# for read-aloud with the system voice:
 sudo apt install -y speech-dispatcher espeak-ng
 ```
 
-- `ffmpeg`: required for recording and for whisper.cpp.
+- `ffmpeg`: required for recording.
 - `xdotool` + `xclip`: automatic insertion on X11. On Wayland: `wtype` +
   `wl-clipboard`.
-- `spd-say` or `espeak-ng`: fallback read-aloud without Edge.
-- A downloaded whisper.cpp model; if it is missing, the TUI offers to download
-  it.
+- `spd-say` or `espeak-ng`: read-aloud with the system voice.
 
 **WSL**: works for recording (WSLg/PulseAudio), transcription, and playback.
 Because Windows Terminal is not an X11 window, insertion uses the Windows
@@ -280,7 +283,7 @@ Options in `opencode.jsonc`:
       "language": "auto",
       "maxSeconds": 60,
       "insert": "auto",
-      "engine": "edge",
+      "engine": "system",
       "locale": "auto",
       "readLanguage": "auto",
       "terms": "",
@@ -296,7 +299,7 @@ Options in `opencode.jsonc`:
 
 - `insert`: `auto` (appendPrompt → xdotool/clipboard), `type`, `clipboard`, or
   `append`.
-- `engine`: `edge` or `system` (forces the local voice).
+- `engine`: `system` (local voice, the default) or `edge` (online).
 - `maxSeconds`: recording limit (5–300).
 - `voice`, `rate`, `skipCode`: same as in the GUI.
 - `locale`: initial interface language (`auto`, `es`, `en`, `pt`, `ru`, `zh`,
@@ -310,7 +313,7 @@ Options in `opencode.jsonc`:
 - `terms`: global vocabulary for whisper.cpp, comma-separated. Project terms are
   stored per workspace in the TUI store. It biases recognition; it is not a
   guarantee. Nemotron does not use it.
-- `dictation`: Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or
+- `dictation`: without it, the plugin chooses for your computer. Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or
   `nemotron`.
 - `micDevice`: Windows only. DirectShow microphone name; empty selects the first
   available device.
@@ -393,15 +396,15 @@ The GUI host has no DOM or Node APIs, so the window half uses OpenCode's
 `Process` service to supervise `powershell.exe`, `Audio` for capture and
 playback, `Server.RpcAsync` for the server RPCs, and `Store` for settings.
 
-With the default engine (`Windows Voice Typing`) the flow is shorter: the pill
+With `Windows Voice Typing` the flow is shorter: the pill
 focuses the composer, the host `Process` service sends `Win+H` with
 `keybd_event`, and Windows writes directly into the field. The plugin does not
 transcribe or touch the text.
 
-On Linux and macOS the flow is different: the window captures audio through the
-host `Audio` service (16 kHz WAV on stop), sends it over RPC, and the server
-passes it to `ffmpeg` and to a local `whisper-server` that keeps the model
-loaded.
+With the local models, which are the default, the window captures audio through
+the host `Audio` service (16 kHz WAV on stop) and sends it over RPC. The server
+passes it to a process that keeps the model loaded: `src/nemotron/worker.mjs` for
+Cohere and Nemotron, or `whisper-server` for whisper.cpp.
 
 ## Requirements
 
@@ -409,34 +412,22 @@ loaded.
 
 - OpenCode Desktop **2.6.1+** on **Windows 10/11**.
 - Node.js 22 or newer to build (development only).
-- A **speech recognition language pack** installed:
+- For Cohere and Nemotron, the Microsoft Visual C++ 2015–2022 Redistributable
+  (x64). Without it the plugin uses whisper.cpp.
+- For `System.Speech` only, a **speech recognition language pack** installed:
   Settings → Time & language → Language & region → (language) → Options →
   Speech recognition. The display language pack alone is not enough.
 - A default microphone configured.
-- Optional native `whisper.cpp`: download the engine and model from Settings.
-  It requires `ffmpeg`; the plugin can install it with `winget`.
 
 **Linux (Ubuntu)**
 
 - OpenCode Desktop **2.6.1+**.
-- **ffmpeg required**: it converts the WebM recording to WAV. The plugin detects
-  it and offers **Install ffmpeg** in Settings; if it cannot, it shows the
-  command. Manual install:
-  ```bash
-  sudo apt install -y ffmpeg
-  ```
 - `glibc` compatible with the official `whisper.cpp` binary (Ubuntu 22.04+).
-- A microphone the app can access. The first dictation downloads the binary
-  (~10 MB) and the model (`base-q5_1`, 57 MB) from Settings.
+- A microphone the app can access.
 
 **macOS**
 
 - OpenCode Desktop **2.6.1+** on macOS.
-- **ffmpeg**:
-  ```bash
-  brew install ffmpeg
-  ```
-- `Cohere / Nemotron (local)` with the model downloaded from Settings.
 - Microphone permission: **System Settings → Privacy & Security → Microphone →
   OpenCode**.
 - Apple Silicon uses the Metal backend; Intel uses CPU.
@@ -541,11 +532,11 @@ immediately.
 
 | Engine | Requirements | Status |
 |---|---|---|
-| Windows Voice Typing (Win+H) | Windows 11, internet | Default on Windows |
+| Windows Voice Typing (Win+H) | Windows 11, internet | Available |
 | System.Speech | Windows, offline | Available |
 | Local WhisperX (WSL) | WSL2 + Python + CUDA + NVIDIA | Advanced · [guide](docs/whisperx.md) |
-| Native `whisper.cpp` | Windows/Linux, CPU, one-time download | Default on Linux; optional on Windows · [guide](docs/whispercpp.md) |
-| Cohere / Nemotron (local) | Windows/Linux/macOS, CPU/Vulkan/Metal, 496–751 MB models | Optional · [guide](docs/nemotron.md) |
+| Native `whisper.cpp` | Windows/Linux, CPU, one-time download | Default on computers that cannot run Cohere · [guide](docs/whispercpp.md) |
+| Cohere / Nemotron (local) | Windows/Linux/macOS, CPU/Vulkan/Metal, 496–751 MB models | Default · [guide](docs/nemotron.md) |
 | Google Cloud Speech-to-Text | API key, internet | Roadmap |
 | OpenAI (`gpt-4o-transcribe`) | API key, internet | Roadmap |
 | Deepgram / AssemblyAI | API key, internet | Roadmap |
@@ -566,7 +557,7 @@ on the roadmap will only require an API key.
 | Interface language | Automatic | Español, English, Português, Русский, 中文, or Français. The same language in Desktop and TUI. Automatic follows OpenCode's language in Desktop; in the TUI it uses `locale` (Spanish by default). |
 | Microphone | Automatic | Input device used for dictation. Refresh after connecting a new microphone. |
 | Microphone level | — | Tests the selected microphone and shows its input level. |
-| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, native `whisper.cpp`, or `Cohere / Nemotron (local)`. On Linux: `whisper.cpp` or Nemotron. On macOS: Nemotron. |
+| Dictation engine | Chosen for your computer | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, native `whisper.cpp`, or `Cohere / Nemotron (local)`. On Linux: `whisper.cpp` or Cohere / Nemotron. On macOS: Cohere / Nemotron. See [The dictation model](#the-dictation-model). |
 | Test Win+H | — | Windows only. Sends the shortcut and checks that Windows opens its dictation bar. |
 | Language | Automatic | `System.Speech` only. Automatic prefers the OpenCode language and falls back to any installed recognizer. Manual picks a recognizer installed in Windows. |
 | Minimum confidence | 0.4 | `System.Speech` only. Discards results with lower confidence. |
@@ -583,7 +574,7 @@ on the roadmap will only require an API key.
 | Language (whisper.cpp) | Automatic | Windows/Linux. Auto-detect or any of Whisper's 99 languages (`es`, `en`, `ru`, `zh`, `fr`, …). |
 | Mixed-language dictation | — | whisper.cpp. For Indonesian with English technical terms, prefer `small-q5_1` or larger; `base-q5_1` is the fastest but weakest for those terms. |
 | Threads (whisper.cpp) | Automatic | Windows/Linux. Automatic uses about 80% of the available CPUs (max 16). Override with 2, 4, 8, 12, 16, etc. More threads are not always faster. |
-| ffmpeg | — | Windows/Linux/macOS. Shows whether it is installed and offers **Install ffmpeg** (winget, system password, or Homebrew). |
+| ffmpeg | — | Only dictation in the terminal needs it. Shows whether it is installed and offers **Install ffmpeg** (winget, system password, or Homebrew). |
 | Download engine | — | Windows/Linux. Downloads the official binary and the model to the plugin's local data folder. |
 | Check whisper.cpp | — | Windows/Linux. Shows whether the server and model are installed. |
 | Cohere / Nemotron model | Cohere Transcribe 2 Nano | Cohere (503 MB, 14 languages), or Nemotron `Q8_0` (751 MB), `Q5_K_M` (560 MB) or `Q4_K_M` (496 MB). |
@@ -601,9 +592,9 @@ verified against the published SHA-256 checksum.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Voice engine | Edge neural (online) | Edge neural voices, much more natural. `System` uses the installed SAPI voices, offline. `Piper` uses a user-installed offline neural engine and voices with a persistent worker and audio cache. |
+| Voice engine | System | `System` uses the voices installed on your computer, offline. `Piper` uses a user-installed offline neural engine and voices with a persistent worker and audio cache. `Edge` neural voices sound much more natural but are online. |
 | Reading language | Automatic | Language used to choose the voice. Automatic follows OpenCode in Desktop and the system locale (`LANG`/`LC_ALL`) in the TUI. Edge lists every voice installed for that language. |
-| Voice | Automatic | Edge voices in every language Microsoft offers. The list follows the reading language and selects a matching voice automatically. |
+| Voice | Automatic | The voices of the selected engine. The list follows the reading language and selects a matching voice automatically. |
 | Rate | 1× | 0.8×, 1×, 1.2×, or 1.5×. |
 | Skip code blocks | Yes | Reads only prose; skips code, paths, and commands. |
 | Test voice | — | Reads a short sentence with the current configuration. |
@@ -661,16 +652,18 @@ the catalog, WSL synchronization, and licenses.
 
 ## Permissions
 
-The plugin works locally except for what you choose and what uses the network:
+By default the plugin uses the network once, to download the dictation model.
+Everything else that does is something you choose:
 
+- **Cohere / Nemotron**: runs on your computer. The model comes from Hugging Face.
 - **WhisperX**: writes the audio to `%TEMP%\opencode-voice-dictation`, passes it
   to WSL, and runs the worker with your venv. The audio never leaves the
   computer.
-- **whisper.cpp**: writes the audio to `%TEMP%`, converts it with `ffmpeg`, and
-  sends it to a local server on `127.0.0.1`. The audio never leaves the
+- **whisper.cpp**: sends the audio to a local server on `127.0.0.1`. The audio never leaves the
   computer. The first time it downloads the binary and model from GitHub/Hugging
   Face.
-- **Edge**: sends the text to Microsoft to synthesize the voice (online).
+- **Edge**: only if you choose this voice engine. It sends the text to Microsoft
+  and gets the audio back.
 - **Piper**: optional offline neural read-aloud. Install `piper-tts` yourself; the
   plugin never bundles or auto-installs the engine or voices. See
   [`docs/piper.md`](docs/piper.md) for the verified/unverified voice catalog and
@@ -716,7 +709,7 @@ that password.
 | Nemotron no longer shows partial text while speaking on Desktop | The Psychoscript host capture returns audio on stop, so Desktop transcribes in batch like the TUI. |
 | My old Desktop settings/terms reset after updating | The GUI store backend changed from the Electron bridge to the Psychoscript host store; choose engine, microphone and terms again in Settings → OpenCode Dictate. |
 | Nothing is transcribed | Raise the microphone input level and, with `System.Speech`, lower the minimum confidence to 0.2. |
-| “The system has no voices installed for read-aloud” | Install a system voice, or use Edge (online). The plugin tries Chromium voices and falls back to SAPI on Windows. |
+| “The system has no voices installed for reading” | Install a system voice (on Linux, `speech-dispatcher` with `espeak-ng`), or choose Piper or Edge (online) in Settings. |
 | Read-aloud cuts off or has no sound | Try “Test voice” in Settings; if it plays there, the problem is the app's output device. |
 | “Open a conversation to read its last message” | On Home or in a new chat with no messages there is no response to read. |
 | WhisperX stays on “Transcribing…” | The worker did not start. Check the toast: Python path, CUDA, or Hugging Face token. Guide: <docs/whisperx.md>. |
@@ -725,7 +718,7 @@ that password.
 | whisper.cpp fails to download on Windows | Check internet access to GitHub and Hugging Face. The download is `whisper-bin-x64.zip` plus the model. |
 | Windows warns about `whisper-server.exe` | SmartScreen or antivirus may flag the downloaded binary. Allow it only if you trust the official `ggml-org/whisper.cpp` release. |
 | ffmpeg is missing on Windows | Press **Install ffmpeg** in whisper.cpp settings. It uses `winget install --id Gyan.FFmpeg`. If `winget` is unavailable, install it manually or restart OpenCode after installing. |
-| ffmpeg is missing or audio conversion fails | Settings → OpenCode Dictate → whisper.cpp → **Install ffmpeg**, or run `sudo apt install -y ffmpeg`. The engine cannot transcribe without ffmpeg. |
+| ffmpeg is missing or audio conversion fails | Settings → OpenCode Dictate → whisper.cpp → **Install ffmpeg**, or run `sudo apt install -y ffmpeg`. Only the terminal needs it. |
 | whisper.cpp fails to start | Check that `ffmpeg` is on `PATH` (`ffmpeg -version`) and that the binary is compatible with your `glibc` (Ubuntu 22.04+). |
 | whisper.cpp is very slow | Use `base-q5_1` or `small-q5_1`; `medium-q5_0` and `large-v3-turbo-q5_0` need more CPU. The first transcription loads the model. |
 | Nemotron says “not installed” | Settings → OpenCode Dictate → **Download engine**, or `/ajustes-voz` → **Instalar Nemotron**. |
@@ -764,17 +757,16 @@ most important ones.
 - The official `whisper.cpp` binary is for Ubuntu (recent glibc) and Windows x64.
   On older Linux distros or unusual architectures you would have to compile it
   by hand. Windows ARM64 runs the x64 build through emulation.
-- The first use downloads ~10 MB of binary and 57–547 MB of model. After that it
-  works without internet.
+- The first run downloads a model of 57–560 MB. After that it works without
+  internet.
 - Win+H mode sends the shortcut with `keybd_event`. Kaspersky or Windows UIPI
   protection may block it; in that case use `System.Speech`.
 - With Win+H, Windows writes the text into the focused field: the plugin cannot
   discard it if you change sessions or clean it up.
 - There are no partial results with `System.Speech` or whisper.cpp: the text
   appears when recording finishes.
-- Read-aloud uses the system voices; if Electron does not expose them, on
-  Windows the PowerShell fallback uses SAPI voices, with a startup latency of
-  ~0.5 s. On Linux, if there are no system voices, it uses Edge (online).
+- Read-aloud with the system voice needs a voice installed. Many Linux systems have
+  none; install one, or choose Piper or Edge (online).
 - Read-aloud starts with the message as it is at that moment: if the agent is
   still writing, it reads the partial version.
 - One dictation at a time (there is one microphone). If you start in another

@@ -29,6 +29,7 @@ import {
   syncPiperVoices,
   synthesizePiper,
 } from "./piper/server.js"
+import { readMachine, recommendDictation } from "./recommend.js"
 import { VoiceRpc } from "./rpc.js"
 import { WhisperEngine } from "./whisper/server.js"
 import {
@@ -76,6 +77,9 @@ export default Plugin.define({
       nemotronInstallProgress: async () => nemotronInstallProgress(),
       nemotronCancelInstall: async () => cancelNemotronInstall(),
       nemotronInstall: async (input) => nemotron.install((input as { model: string }).model),
+      recommendedDictation: async (input) => {
+        return recommendDictation(await readMachine(await nemotron.supported()), (input as { language: string }).language)
+      },
       nemotronWarm: async (input) => nemotron.warm((input as { model: string }).model),
       nemotronTranscribe: async (input) =>
         nemotron.transcribe(

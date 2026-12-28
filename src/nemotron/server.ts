@@ -8,6 +8,7 @@ import { pipeline } from "node:stream/promises"
 import type { Session, Stream, TranscribeModel } from "transcribe-cpp"
 import { baseLanguage, COHERE_LANGUAGES, NEMOTRON_LOCALES, preferredLocale } from "../languages.js"
 import { detectFfmpeg } from "../whispercpp/server.js"
+import { readSpeechWav } from "../wav.js"
 import { TranscribeWorker, WorkerExit, type WorkerModel } from "./client.js"
 
 const MODEL_BASE = "https://huggingface.co/handy-computer"
@@ -245,6 +246,9 @@ function pcmFromBase64(audio: string): Float32Array {
 }
 
 async function toPcm(audio: string, mime: string): Promise<Float32Array> {
+  const samples = readSpeechWav(Buffer.from(audio, "base64"))
+  if (samples) return samples
+
   const ffmpeg = await detectFfmpeg()
   if (!ffmpeg.available) {
     const install = process.platform === "win32" ? "winget install --id Gyan.FFmpeg -e" : "sudo apt install -y ffmpeg"
@@ -334,6 +338,11 @@ export class NemotronEngine {
       if (cause instanceof WorkerExit && backend !== "cpu") return this.loadWorker(model, "cpu")
       throw new Error(runtimeHint(cause))
     }
+  }
+
+  /** Whether the native library works on this computer. */
+  supported(): Promise<boolean> {
+    return this.worker.probe()
   }
 
   /** Loads the model while the user is still speaking. */

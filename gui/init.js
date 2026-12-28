@@ -16,6 +16,11 @@ function makeStore(raw, defaults) {
       const saved = raw.Get()
       return saved && typeof saved === "object" ? { ...defaults, ...saved } : { ...defaults }
     },
+    /** Whether anything was ever saved, as opposed to the defaults. */
+    saved() {
+      const saved = raw.Get()
+      return !!saved && typeof saved === "object" && Object.keys(saved).length > 0
+    },
     set(value) {
       raw.Set(value)
     },
@@ -70,9 +75,11 @@ module.exports = plugin.defineWindow((ctx) => {
   })
   const engine = makeStore(StoreService.Value("engine", {}), {
     mode: "windows",
+    // True from the first run until its model is downloaded.
+    setup: false,
   })
   const tts = makeStore(StoreService.Value("tts", {}), {
-    engine: "edge",
+    engine: "system",
     voice: "",
     language: "auto",
   })
@@ -367,6 +374,11 @@ module.exports = plugin.defineWindow((ctx) => {
 
   const startLocal = async () => {
     if (whisperState !== "idle") return
+    const download = settings.download()
+    if (download) {
+      showToast("default", t("pill.title"), download.text)
+      return
+    }
     speaker.cancel()
     targetSessionKey = currentSessionKey()
 
@@ -601,6 +613,11 @@ module.exports = plugin.defineWindow((ctx) => {
         return { label: t("pill.transcribing"), icon: "speaker", title }
       }
 
+      const download = settings.download()
+      if (download) {
+        return { label: t("pill.downloading", { percent: download.percent }), icon: "mic", title: download.text }
+      }
+
       return { label: t("pill.idle"), icon: "mic", title }
     }
 
@@ -629,11 +646,19 @@ module.exports = plugin.defineWindow((ctx) => {
     return { label: t("pill.idle"), icon: "mic", title: t("pill.title") }
   }
 
-  ctx.AddComposerPill({
+  const pill = ctx.AddComposerPill({
     id: "dictate",
     order: 0,
     show: () => view(),
     run: () => toggle(),
+  })
+  // The host does not ask for the pill again by itself.
+  let shownLabel = ""
+  changed.Connect(() => {
+    const label = view()?.label || ""
+    if (label === shownLabel) return
+    shownLabel = label
+    pill?.Refresh?.()
   })
 
   let readingOverlayMinimized = false

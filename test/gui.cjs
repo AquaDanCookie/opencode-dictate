@@ -30,6 +30,9 @@ function loadGui() {
   return loadFile
 }
 
+// What an existing install has saved. Tests of a new install pass `stores: {}`.
+const SAVED = { engine: { mode: "windows" }, tts: { engine: "edge" } }
+
 // ---- Fake signals, stores and host services ----
 
 function makeSignal() {
@@ -203,7 +206,7 @@ function makeHost(options = {}) {
 
   services.Store = {
     Value(name, defaultValue) {
-      let value = { ...defaultValue }
+      let value = { ...defaultValue, ...(options.stores || SAVED)[name] }
       const Changed = makeSignal()
       let version = 0
       return {
@@ -602,7 +605,7 @@ const fakeTask = {
   delay() {
     return { cancel() {} }
   },
-  wait: () => Promise.resolve(0.5),
+  wait: (seconds) => new Promise((resolve) => setTimeout(() => resolve(seconds), seconds * 20)),
   spawn: (fn, ...args) => {
     void fn(...args)
     return { cancel() {} }
@@ -1079,6 +1082,108 @@ async function main() {
     assertEqual(call.input.audio, Buffer.from("RIFF-fake-wav").toString("base64"))
     assertEqual(host.calls.composer.inserted, "hola desde whispercpp")
     assertEqual(dictate.show().label, "Dictar")
+  })
+
+  await test("every dropdown opens at its own control", async () => {
+    for (const mode of ["windows", "system", "whisper", "whispercpp", "nemotron"]) {
+      const host = await boot({ stores: { engine: { mode }, tts: { engine: "edge" } } })
+      const spec = host.calls.settingsPage.spec
+      spec.render(view)
+      await flush(10)
+      const keys = collectType(spec.render(view), "select").map((node) => node.props.key)
+      assert(keys.length > 5 && keys.every(Boolean), `${mode}: a select has no key`)
+      assertEqual(new Set(keys).size, keys.length, `${mode}: unique select keys`)
+    }
+  })
+
+  const newInstall = (rpc) => {
+    let installed = false
+    return {
+      stores: {},
+      platform: "linux",
+      rpc: {
+        capabilities: () => ({ platform: "linux", engines: ["whispercpp", "nemotron"] }),
+        recommendedDictation: () => ({ engine: "nemotron", model: "cohere-nano" }),
+        nemotronInstall: (input) => {
+          installed = true
+          return { ok: true, model: input.model, error: "" }
+        },
+        nemotronInstallProgress: () => ({ active: false, received: 0, total: 0, file: "", error: "" }),
+        nemotronStatus: () => ({ installed, model: "cohere-nano", size: 1, runtime: true, backend: "", error: "" }),
+        ...rpc,
+      },
+    }
+  }
+  const rpcCalls = (host, method) => host.calls.rpc.filter((entry) => entry.method === method)
+  const label = (host) => host.calls.pills.find((entry) => entry.spec.id === "dictate").spec.show().label
+
+  await test("a new install downloads the recommended model and stays offline", async () => {
+    const host = await boot(newInstall())
+    await flush(30)
+    assertEqual(rpcCalls(host, "nemotronInstall").length, 1, "installs")
+    assertEqual(rpcCalls(host, "nemotronInstall")[0].input.model, "cohere-nano")
+    assertEqual(rpcCalls(host, "edgeVoices").length, 0, "requests to Microsoft")
+    const dictate = host.calls.pills.find((entry) => entry.spec.id === "dictate").spec
+    dictate.run()
+    await flush(10)
+    dictate.run()
+    await flush(15)
+    assertEqual(rpcCalls(host, "nemotronTranscribe").length, 1, "dictates with it")
+  })
+
+  await test("the pill shows the first download and does not record without a model", async () => {
+    let finish
+    const host = await boot(
+      newInstall({
+        nemotronInstall: () => new Promise((resolve) => (finish = resolve)),
+        nemotronInstallProgress: () => ({ active: !!finish, received: 43, total: 100, file: "", error: "" }),
+      }),
+    )
+    await flush(10)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    assertEqual(label(host), "Descargando 43 %")
+    host.calls.pills.find((entry) => entry.spec.id === "dictate").spec.run()
+    await flush(10)
+    assertEqual((host.calls.audio.startCapture || []).length, 0, "recordings")
+    finish({ ok: true, model: "cohere-nano", error: "" })
+    finish = undefined
+    await flush(20)
+    assertEqual(label(host), "Dictar")
+  })
+
+  await test("a download longer than the host's call limit still counts as installed", async () => {
+    let polls = 0
+    const host = await boot(
+      newInstall({
+        nemotronInstall: () => {
+          polls = 2
+          throw new Error("timeout")
+        },
+        nemotronInstallProgress: () => ({ active: polls-- > 0, received: 1, total: 2, file: "", error: "" }),
+        nemotronStatus: () => ({ installed: true, model: "cohere-nano", size: 1, runtime: true, backend: "", error: "" }),
+      }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    assert(!host.calls.toasts.some((toast) => toast.variant === "error"), "no false error")
+    assertEqual(label(host), "Dictar")
+  })
+
+  await test("an existing choice is kept and nothing is downloaded", async () => {
+    const host = await boot({ ...newInstall(), stores: { engine: { mode: "whispercpp" } } })
+    await flush(20)
+    assertEqual(rpcCalls(host, "recommendedDictation").length, 0)
+    assertEqual(rpcCalls(host, "nemotronInstall").length + rpcCalls(host, "whisperCppInstall").length, 0)
+  })
+
+  await test("a failed first download is tried again on the next start", async () => {
+    const options = newInstall({ nemotronInstall: () => ({ ok: false, model: "cohere-nano", error: "offline" }) })
+    const first = await boot(options)
+    await flush(20)
+    assert(first.calls.toasts.some((toast) => toast.variant === "error"), "reports the failure")
+    const second = await boot({ ...newInstall(), stores: { engine: { mode: "nemotron", setup: true } } })
+    await flush(20)
+    assertEqual(rpcCalls(second, "recommendedDictation").length, 0, "keeps the model")
+    assertEqual(rpcCalls(second, "nemotronInstall").length, 1, "tries again")
   })
 
   await test("Nemotron on Desktop uses batch transcription", async () => {

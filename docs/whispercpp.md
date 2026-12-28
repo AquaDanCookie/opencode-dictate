@@ -3,23 +3,20 @@
 Guide to configuring the plugin's **whisper.cpp** engine on Windows and Linux.
 It transcribes **audio to text** on the CPU, without WSL, Python, or a GPU.
 
-> It is the default engine on Linux. On Windows it is optional: you can keep
-> `Windows Voice Typing (Win+H)` or `System.Speech`, or download whisper.cpp
-> from Settings.
+> New installs use it when the computer cannot run Cohere or Nemotron, or when
+> neither has the language. The plugin then downloads it by itself, see
+> [The dictation model](../README.md#the-dictation-model).
 
-> **First run:** you do not need to edit JSON or install whisper.cpp by hand.
-> In Desktop, open **Settings → OpenCode Dictate**, choose `whisper.cpp`, install
-> ffmpeg, and press **Download engine**. In the TUI, open `/ajustes-voz` or start
-> `/dictado`; it offers to download the missing engine. Desktop downloads only
-> when you press the button.
+> To choose it yourself, open **Settings → OpenCode Dictate** in Desktop, choose
+> `whisper.cpp`, and press **Download engine**. In the TUI, use `/ajustes-voz`.
 
 ## Requirements
 
 ### Windows
 
 - **OpenCode Desktop** on Windows 10/11.
-- **ffmpeg required**. The plugin detects it and offers **Install ffmpeg**,
-  which uses `winget install --id Gyan.FFmpeg`.
+- **ffmpeg**, only for the terminal. The plugin offers **Install ffmpeg**, which
+  uses `winget install --id Gyan.FFmpeg`.
 - A microphone the app can access.
 - **Internet the first time**: ~10 MB of binary and 57–180 MB of model.
 - Windows x64. The official x64 binary also runs on Windows ARM64 through
@@ -29,7 +26,7 @@ It transcribes **audio to text** on the CPU, without WSL, Python, or a GPU.
 
 - **OpenCode Desktop** on Linux (the GUI plugin does not load in the
   console/TUI).
-- **ffmpeg required**:
+- **ffmpeg**, only for the terminal:
   ```bash
   sudo apt update && sudo apt install -y ffmpeg
   ffmpeg -version
@@ -41,10 +38,10 @@ It transcribes **audio to text** on the CPU, without WSL, Python, or a GPU.
 
 No Python, `cmake`, or GPU is needed.
 
-## ffmpeg (required)
+## ffmpeg (only for the terminal)
 
-`whisper-server` only understands mono 16 kHz WAV. The window records WebM/Opus,
-so the plugin uses `ffmpeg` to convert the audio before transcribing.
+`whisper-server` only understands mono 16 kHz WAV. OpenCode Desktop already records
+in that format. The terminal uses `ffmpeg` to record.
 
 - **Check**: in Settings → OpenCode Dictate → whisper.cpp you will see an
   **ffmpeg** row with the detected version or a warning that it is missing.
@@ -70,8 +67,8 @@ so the plugin uses `ffmpeg` to convert the audio before transcribing.
    restart OpenCode Desktop.
 2. Open **Settings → OpenCode Dictate**.
    - On Windows choose `whisper.cpp (local, native)`.
-   - On Linux it is the engine shown by default.
-3. Check the **ffmpeg** row. If it is missing, press **Install ffmpeg**.
+   - On Linux choose it if another engine is selected.
+3. If you also dictate in the terminal, check the **ffmpeg** row.
 4. Choose the model:
    - `base-q5_1` (57 MB): the lightest; recommended for modest laptops.
    - `small-q5_1` (~180 MB): more accurate, uses more CPU and memory.
@@ -164,7 +161,7 @@ Window (OpenCode Desktop)
         ▼
 Plugin server
   writes the audio to %TEMP% or /tmp
-  ffmpeg → 16 kHz mono WAV
+  (ffmpeg converts it if it is not 16 kHz mono WAV)
   POST http://127.0.0.1:<port>/inference
         ▼
 whisper-server (persistent process)
@@ -184,11 +181,11 @@ whisper-server (persistent process)
 
 | Setting | Default | What it does |
 |---|---|---|
-| Dictation engine | `whisper.cpp` on Linux; optional on Windows | Native CPU engine. |
+| Dictation engine | Chosen for the computer | Native CPU engine. |
 | Model | `base-q5_1` | `base-q5_1` (57 MB), `small-q5_1` (~180 MB), `medium-q5_0` (~514 MB), or `large-v3-turbo-q5_0` (~547 MB). |
 | Language | Automatic | Auto-detect or any of Whisper's 99 languages (`es`, `en`, `ru`, `zh`, `fr`, …). |
 | Threads | Automatic | About 80% of the available CPUs, capped at 16. Override with 2–16 if needed. More threads are not always faster. |
-| ffmpeg | — | Checks whether it is installed and offers **Install ffmpeg**. It is required. |
+| ffmpeg | — | Checks whether it is installed and offers **Install ffmpeg**. Only the terminal needs it. |
 | Download engine | — | Downloads the binary and the selected model. |
 | Check whisper.cpp | — | Shows whether the server, model, and ffmpeg are ready. |
 
@@ -257,7 +254,7 @@ You can override the value in Settings or `/ajustes-voz` with 2, 4, 6, 8, 10,
 | The download fails | Check internet, proxy, or firewall access to GitHub and Hugging Face. |
 | `ffmpeg` not found on Windows | Press **Install ffmpeg** in Settings or run `winget install --id Gyan.FFmpeg -e`. Restart OpenCode if it was just installed. |
 | `ffmpeg` not found on Linux | Press **Install ffmpeg** in Settings or run `sudo apt update && sudo apt install -y ffmpeg`. Check with `ffmpeg -version`. |
-| “ffmpeg is missing” when dictating | It is required: without it the WebM is not converted to WAV. Install it from Settings. |
+| “ffmpeg is missing” when dictating | The recording is not in 16 kHz WAV and has to be converted. Install ffmpeg from Settings. |
 | Windows warns about `whisper-server.exe` | SmartScreen or antivirus may flag the downloaded binary. Allow it only if you trust the official `ggml-org/whisper.cpp` release. |
 | The binary does not start on Linux | Old `glibc` or a different architecture; compile `whisper.cpp` for your system or use Ubuntu 22.04+. |
 | The binary does not start on Windows | Make sure the whole ZIP was extracted, including the DLLs next to `whisper-server.exe`. |
@@ -279,7 +276,7 @@ The TUI part supports whisper.cpp on both systems:
 - It inserts the text with `appendPrompt` if available, or copies it to the
   clipboard and tries `Ctrl+Shift+V` with `SendKeys`.
 - `/leer` uses Edge and SAPI.
-- Win+H remains available as the default dictation mode.
+- Win+H remains available.
 
 ### Linux
 

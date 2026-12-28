@@ -255,6 +255,7 @@ function requireMock(name) {
 const definition = loadTs(join(root, "src", "tui.ts"), requireMock).default
 
 function makeContext(options = {}) {
+  options = { engine: "edge", ...options }
   const toasts = []
   const layers = []
   let route = { type: "session", sessionID: "ses_test" }

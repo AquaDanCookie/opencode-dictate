@@ -91,6 +91,7 @@ const mocks = {
 
 // The language catalog has no imports of its own, so it loads as TypeScript.
 mocks["../languages.js"] = loadTs(join(root, "src", "languages.ts"), (name) => require(name))
+mocks["../wav.js"] = loadTs(join(root, "src", "wav.ts"), (name) => require(name))
 
 const { NemotronEngine, listNemotronModels, resolveNemotronLanguage } = loadTs(
   join(root, "src", "nemotron", "server.ts"),

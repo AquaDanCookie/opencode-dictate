@@ -19,6 +19,7 @@ import { availableParallelism, homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { Readable, Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
+import { readSpeechWav } from "../wav.js"
 import { resolveWhisperThreads } from "./threads.js"
 import { joinSegments } from "./transcript.js"
 
@@ -543,6 +544,45 @@ interface StartState {
   stderr: string
 }
 
+async function convertToWav(audio: Buffer, mime: string): Promise<Buffer> {
+  const ffmpeg = await detectFfmpeg()
+  if (!ffmpeg.available) {
+    const install = process.platform === "win32" ? WINGET_FFMPEG : "sudo apt install -y ffmpeg"
+    throw new Error(
+      `FFMPEG_MISSING: ffmpeg is required to convert the audio. Install it with: ${install} (${ffmpeg.error})`,
+    )
+  }
+
+  const dir = join(tmpdir(), "opencode-voice-dictation")
+  mkdirSync(dir, { recursive: true })
+  const source = join(dir, `whispercpp-${randomUUID()}.${mime.includes("webm") ? "webm" : "wav"}`)
+  const wav = `${source}.wav`
+  writeFileSync(source, audio)
+
+  try {
+    await run(ffmpeg.path, [
+      "-y",
+      "-loglevel",
+      "error",
+      "-i",
+      source,
+      "-ar",
+      "16000",
+      "-ac",
+      "1",
+      "-c:a",
+      "pcm_s16le",
+      wav,
+    ])
+    return readFileSync(wav)
+  } catch (cause) {
+    throw new Error(`ffmpeg failed: ${errorText(cause)}`)
+  } finally {
+    rmSync(source, { force: true })
+    rmSync(wav, { force: true })
+  }
+}
+
 export class WhisperCppEngine {
   private state: StartState | undefined
   private starting: Promise<number> | undefined
@@ -652,73 +692,33 @@ export class WhisperCppEngine {
     threads?: number
     prompt?: string
   }): Promise<WhisperCppResult> {
-    const ffmpeg = await detectFfmpeg()
-
-    if (!ffmpeg.available) {
-      const install = process.platform === "win32" ? WINGET_FFMPEG : "sudo apt install -y ffmpeg"
-      throw new Error(
-        `FFMPEG_MISSING: ffmpeg is required to convert the audio. Install it with: ${install} (${ffmpeg.error})`,
-      )
-    }
-
+    const recording = Buffer.from(input.audio, "base64")
+    const wav = readSpeechWav(recording) ? recording : await convertToWav(recording, input.mime)
     const port = await this.ensure(input.model, input.language, input.threads)
 
-    const dir = join(tmpdir(), "opencode-voice-dictation")
-    mkdirSync(dir, { recursive: true })
+    const form = new FormData()
+    form.append("file", new Blob([new Uint8Array(wav)], { type: "audio/wav" }), "audio.wav")
+    // v1.9.2 wraps the text every 60 characters, even inside a word, unless
+    // token timestamps are off.
+    form.append("token_timestamps", "false")
+    form.append("beam_size", "5")
+    form.append("suppress_nst", "true")
+    if (input.prompt) {
+      form.append("prompt", input.prompt)
+      form.append("carry_initial_prompt", "true")
+    }
 
-    const extension = input.mime.includes("webm") ? "webm" : "wav"
-    const source = join(dir, `whispercpp-${randomUUID()}.${extension}`)
-    const wav = `${source}.wav`
+    const response = await fetch(`http://127.0.0.1:${port}/inference`, { method: "POST", body: form })
 
-    writeFileSync(source, Buffer.from(input.audio, "base64"))
+    if (!response.ok) {
+      throw new Error(`whisper-server HTTP ${response.status}`)
+    }
 
-    try {
-      try {
-        await run(ffmpeg.path, [
-          "-y",
-          "-loglevel",
-          "error",
-          "-i",
-          source,
-          "-ar",
-          "16000",
-          "-ac",
-          "1",
-          "-c:a",
-          "pcm_s16le",
-          wav,
-        ])
-      } catch (cause) {
-        throw new Error(`ffmpeg failed: ${errorText(cause)}`)
-      }
+    const data = (await response.json()) as { text?: string }
 
-      const form = new FormData()
-      form.append("file", new Blob([new Uint8Array(readFileSync(wav))], { type: "audio/wav" }), "audio.wav")
-      // v1.9.2 wraps the text every 60 characters, even inside a word, unless
-      // token timestamps are off.
-      form.append("token_timestamps", "false")
-      form.append("beam_size", "5")
-      form.append("suppress_nst", "true")
-      if (input.prompt) {
-        form.append("prompt", input.prompt)
-        form.append("carry_initial_prompt", "true")
-      }
-
-      const response = await fetch(`http://127.0.0.1:${port}/inference`, { method: "POST", body: form })
-
-      if (!response.ok) {
-        throw new Error(`whisper-server HTTP ${response.status}`)
-      }
-
-      const data = (await response.json()) as { text?: string }
-
-      return {
-        text: joinSegments(data.text ?? ""),
-        language: input.language || "",
-      }
-    } finally {
-      rmSync(source, { force: true })
-      rmSync(wav, { force: true })
+    return {
+      text: joinSegments(data.text ?? ""),
+      language: input.language || "",
     }
   }
 

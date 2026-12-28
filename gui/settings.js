@@ -105,7 +105,7 @@ function createSettings(deps) {
     touch()
   }
   const patchEngine = (mode) => {
-    engine.patch({ mode })
+    engine.patch({ mode, setup: false })
     touch()
     void loadSpeechLanguages(mode)
     if (mode === "whispercpp") void readWhisperCppStatus().catch(() => {})
@@ -540,6 +540,7 @@ function createSettings(deps) {
   const installWhisperCpp = async () => {
     state.whisperCppBusy = true
     touch()
+    let installed = false
     let polling = true
     const readProgress = async () => {
       try {
@@ -556,8 +557,9 @@ function createSettings(deps) {
     })()
 
     try {
-      const result = await rpc("whisperCppInstall", { model: whisperCppPrefs.get().model }, { timeout: 300 })
+      const result = await install("whisperCpp", whisperCppPrefs.get().model)
       if (result.ok) {
+        installed = true
         showToast("success", t("pill.title"), t("whispercpp.install.ok", { model: result.model }))
         await readWhisperCppStatus().catch(() => {})
         await readModelLists()
@@ -583,9 +585,11 @@ function createSettings(deps) {
       state.whisperCppProgress = undefined
       touch()
     }
+    return installed
   }
 
   const cancelWhisperCppDownload = () => {
+    engine.patch({ setup: false })
     void rpc("whisperCppCancelInstall", {}).catch(() => {})
   }
 
@@ -598,8 +602,6 @@ function createSettings(deps) {
         showToast("error", t("pill.title"), t("whispercpp.test.error", { error: status.error }), true)
       } else if (!status.installed) {
         showToast("default", t("pill.title"), t("whispercpp.test.missing"))
-      } else if (!status.ffmpeg) {
-        showToast("error", t("pill.title"), t("whispercpp.ffmpeg.missing"), true)
       } else {
         showToast("success", t("pill.title"), t("whispercpp.test.ready", { model: status.model }))
       }
@@ -643,9 +645,32 @@ function createSettings(deps) {
     }
   }
 
+  /**
+   * Installs a model. The host ends a call after 300 s, which a slow connection
+   * needs more than, so this follows the download on the server to its end.
+   */
+  const install = async (engineName, model) => {
+    const call = (method, input, timeout) => rpc(`${engineName}${method}`, input, { timeout })
+    const finished = async () => {
+      while ((await call("InstallProgress", {}, 30)).active) await task.wait(1)
+    }
+
+    // Another window or the terminal may be downloading already.
+    await finished()
+    try {
+      return await call("Install", { model }, 300)
+    } catch (cause) {
+      await finished()
+      const status = await call("Status", { model }, 120)
+      if (status.installed) return { ok: true, model: status.model, error: "" }
+      throw cause
+    }
+  }
+
   const installNemotron = async () => {
     state.nemotronBusy = true
     touch()
+    let installed = false
     let polling = true
     const readProgress = async () => {
       try {
@@ -662,8 +687,9 @@ function createSettings(deps) {
     })()
 
     try {
-      const result = await rpc("nemotronInstall", { model: nemotron.get().model }, { timeout: 300 })
+      const result = await install("nemotron", nemotron.get().model)
       if (result.ok) {
+        installed = true
         showToast("success", t("pill.title"), t("nemotron.install.ok", { model: result.model }))
         await readNemotronStatus().catch(() => {})
         await readModelLists()
@@ -689,9 +715,11 @@ function createSettings(deps) {
       state.nemotronProgress = undefined
       touch()
     }
+    return installed
   }
 
   const cancelNemotronDownload = () => {
+    engine.patch({ setup: false })
     void rpc("nemotronCancelInstall", {}).catch(() => {})
   }
 
@@ -966,6 +994,36 @@ function createSettings(deps) {
     patchProjectTerms(text)
   })
 
+  /**
+   * On a new install, picks the best local model this computer can run and
+   * downloads it. A download that fails, such as without internet, is tried
+   * again the next time OpenCode starts.
+   */
+  const setUpDictation = async () => {
+    if (!engine.saved()) {
+      const pick = await rpc("recommendedDictation", { language: appLanguage() }, { timeout: 60 })
+      if (pick.engine === "nemotron") nemotron.patch({ model: pick.model })
+      else whisperCppPrefs.patch({ model: pick.model })
+      patchEngine(pick.engine)
+      engine.patch({ setup: true })
+    }
+    if (!engine.get().setup) return
+
+    showToast("default", t("pill.title"), t("setup.start"))
+    const installed = await (engine.get().mode === "nemotron" ? installNemotron() : installWhisperCpp())
+    if (installed) engine.patch({ setup: false })
+  }
+
+  /** The download of the model in use, if there is one. */
+  const download = () => {
+    const mode = engine.get().mode
+    const busy = mode === "nemotron" ? state.nemotronBusy : mode === "whispercpp" && state.whisperCppBusy
+    if (!busy) return undefined
+    const progress = mode === "nemotron" ? state.nemotronProgress : state.whisperCppProgress
+    const percent = progress && progress.total > 0 ? Math.floor((progress.received / progress.total) * 100) : 0
+    return { percent, text: progressText(progress, t("setup.start")) }
+  }
+
   const initialize = () => {
     speaker.setConfig({ engine: tts.get().engine, voice: tts.get().voice })
 
@@ -977,12 +1035,17 @@ function createSettings(deps) {
       .catch(() => {})
 
     void rpc("capabilities", {})
-      .then((caps) => {
+      .then(async (caps) => {
         state.platform = caps.platform
-        if (!caps.engines.includes(engine.get().mode) && caps.engines.length > 0) {
-          patchEngine(caps.engines[0] || "windows")
-        }
         touch()
+        try {
+          await setUpDictation()
+        } finally {
+          if (!caps.engines.includes(engine.get().mode) && caps.engines.length > 0) {
+            patchEngine(caps.engines[0] || "windows")
+          }
+          touch()
+        }
       })
       .catch(() => {})
 
@@ -1137,8 +1200,11 @@ function createSettings(deps) {
     return ui.settingsRow(props)
   }
 
-  const selectControl = (label, value, options, onChange) =>
+  // The host opens a dropdown next to the control with this key. Without one
+  // every dropdown on the page opens at the first control.
+  const selectControl = (key, label, value, options, onChange) =>
     ui.select({
+      key: `select-${key}`,
       label,
       value,
       options,
@@ -1201,7 +1267,7 @@ function createSettings(deps) {
         "ui-locale",
         t("settings.uiLocale"),
         t("settings.uiLocale.description"),
-        selectControl(t("settings.uiLocale"), p.uiLocale, uiLocaleOptions(), setUiLocale),
+        selectControl("ui-locale", t("settings.uiLocale"), p.uiLocale, uiLocaleOptions(), setUiLocale),
       ),
     )
 
@@ -1211,7 +1277,7 @@ function createSettings(deps) {
         t("settings.microphone"),
         t("settings.microphone.description"),
         ui.row({ gap: 8, align: "center" }, [
-          selectControl(t("settings.microphone"), rec.deviceId, [
+          selectControl("microphone", t("settings.microphone"), rec.deviceId, [
             { value: "", label: t("settings.microphone.auto") },
             ...state.microphones.map((device) => ({ value: device.id, label: device.label })),
           ], (value) => {
@@ -1237,7 +1303,7 @@ function createSettings(deps) {
         "engine",
         t("settings.engine"),
         t("settings.engine.description"),
-        selectControl(t("settings.engine"), mode, engineOptions(), patchEngine),
+        selectControl("engine", t("settings.engine"), mode, engineOptions(), patchEngine),
       ),
     )
 
@@ -1264,7 +1330,7 @@ function createSettings(deps) {
           "whisper-model",
           t("whisper.model"),
           t("whisper.model.description"),
-          selectControl(t("whisper.model"), w.model, [
+          selectControl("whisper-model", t("whisper.model"), w.model, [
             { value: "large-v3-turbo", label: "large-v3-turbo" },
             { value: "large-v3", label: "large-v3" },
             { value: "medium", label: "medium" },
@@ -1274,7 +1340,7 @@ function createSettings(deps) {
           "whisper-language",
           t("whisper.language"),
           t("whisper.language.description"),
-          selectControl(t("whisper.language"), w.language, dictationLanguageOptions(""), (value) =>
+          selectControl("whisper-language", t("whisper.language"), w.language, dictationLanguageOptions(""), (value) =>
             patchWhisper({ language: value }),
           ),
         ),
@@ -1293,7 +1359,7 @@ function createSettings(deps) {
           "whispercpp-model",
           t("whispercpp.model"),
           t("whispercpp.model.description"),
-          selectControl(t("whispercpp.model"), wc.model, [
+          selectControl("whispercpp-model", t("whispercpp.model"), wc.model, [
             { value: "base-q5_1", label: "base-q5_1 · 57 MB" },
             { value: "small-q5_1", label: `small-q5_1 · 180 MB · ${t("models.recommended")}` },
             { value: "medium-q5_0", label: "medium-q5_0 · 514 MB" },
@@ -1330,7 +1396,7 @@ function createSettings(deps) {
           "whispercpp-language",
           t("whispercpp.language"),
           t("whispercpp.language.description"),
-          selectControl(t("whispercpp.language"), wc.language, dictationLanguageOptions("auto"), (value) =>
+          selectControl("whispercpp-language", t("whispercpp.language"), wc.language, dictationLanguageOptions("auto"), (value) =>
             patchWhisperCpp({ language: value }),
           ),
         ),
@@ -1338,7 +1404,7 @@ function createSettings(deps) {
           "whispercpp-threads",
           t("whispercpp.threads"),
           t("whispercpp.threads.description"),
-          selectControl(t("whispercpp.threads"), String(wc.threads), [
+          selectControl("whispercpp-threads", t("whispercpp.threads"), String(wc.threads), [
             { value: "0", label: t("whispercpp.threads.auto") },
             { value: "2", label: "2" },
             { value: "4", label: "4" },
@@ -1384,7 +1450,7 @@ function createSettings(deps) {
           "nemotron-model",
           t("nemotron.model"),
           t("nemotron.model.description"),
-          selectControl(t("nemotron.model"), nem.model, [
+          selectControl("nemotron-model", t("nemotron.model"), nem.model, [
             { value: "cohere-nano", label: `Cohere Transcribe 2 Nano · 503 MB · ${t("models.recommended")}` },
             { value: "q8_0", label: "Nemotron Q8_0 · 751 MB" },
             { value: "q5_k_m", label: "Nemotron Q5_K_M · 560 MB" },
@@ -1411,7 +1477,7 @@ function createSettings(deps) {
           "nemotron-language",
           t("nemotron.language"),
           t("nemotron.language.description"),
-          selectControl(t("nemotron.language"), nem.language, languageOptions(), (value) =>
+          selectControl("nemotron-language", t("nemotron.language"), nem.language, languageOptions(), (value) =>
             patchNemotron({ language: value }),
           ),
         ),
@@ -1424,7 +1490,7 @@ function createSettings(deps) {
           "nemotron-chunk",
           t("nemotron.chunk"),
           t("nemotron.chunk.description"),
-          selectControl(t("nemotron.chunk"), String(nem.chunkMs), [
+          selectControl("nemotron-chunk", t("nemotron.chunk"), String(nem.chunkMs), [
             { value: "240", label: "240 ms" },
             { value: "480", label: "480 ms" },
             { value: "1120", label: "1120 ms" },
@@ -1473,7 +1539,7 @@ function createSettings(deps) {
           "language",
           t("settings.language"),
           t("settings.language.description"),
-          selectControl(t("settings.language"), p.locale, localeOptions, (value) =>
+          selectControl("language", t("settings.language"), p.locale, localeOptions, (value) =>
             patchPrefs({ locale: value }),
           ),
         ),
@@ -1481,7 +1547,7 @@ function createSettings(deps) {
           "confidence",
           t("settings.confidence"),
           t("settings.confidence.description"),
-          selectControl(t("settings.confidence"), String(p.minConfidence), [
+          selectControl("confidence", t("settings.confidence"), String(p.minConfidence), [
             { value: "0.2", label: t("confidence.low") },
             { value: "0.4", label: t("confidence.normal") },
             { value: "0.6", label: t("confidence.high") },
@@ -1525,7 +1591,7 @@ function createSettings(deps) {
             "terms-project",
             t("terms.project.select"),
             t("terms.settings.project"),
-            selectControl(t("terms.project.select"), projectKey, projects, (value) => {
+            selectControl("terms-project", t("terms.project.select"), projectKey, projects, (value) => {
               state.projectChoice = value
               touch()
               syncProjectEditor(value)
@@ -1548,7 +1614,7 @@ function createSettings(deps) {
         "tts-engine",
         t("speech.engine"),
         t("speech.engine.description"),
-        selectControl(t("speech.engine"), ttsValue.engine, [
+        selectControl("tts-engine", t("speech.engine"), ttsValue.engine, [
           { value: "edge", label: t("speech.engine.edge") },
           { value: "system", label: t("speech.engine.system") },
           { value: "piper", label: t("speech.engine.piper") },
@@ -1558,13 +1624,13 @@ function createSettings(deps) {
         "tts-language",
         t("speech.language"),
         t("speech.language.description"),
-        selectControl(t("speech.language"), ttsValue.language, readingLanguageOptions(), setReadingLanguage),
+        selectControl("tts-language", t("speech.language"), ttsValue.language, readingLanguageOptions(), setReadingLanguage),
       ),
       row(
         "voice",
         t("speech.voice"),
         t("speech.voice.description"),
-        selectControl(t("speech.voice"), voiceValue(), voiceOptions(), selectVoice),
+        selectControl("voice", t("speech.voice"), voiceValue(), voiceOptions(), selectVoice),
       ),
     ]
 
@@ -1577,7 +1643,7 @@ function createSettings(deps) {
         "rate",
         t("speech.rate"),
         t("speech.rate.description"),
-        selectControl(t("speech.rate"), String(sp.rate), [
+        selectControl("rate", t("speech.rate"), String(sp.rate), [
           { value: "0.8", label: t("speech.rate.slow") },
           { value: "1", label: t("speech.rate.normal") },
           { value: "1.2", label: t("speech.rate.fast") },
@@ -1776,6 +1842,7 @@ function createSettings(deps) {
   return {
     state,
     initialize,
+    download,
     renderSettings,
     entries,
     dispose,
