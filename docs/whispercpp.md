@@ -8,7 +8,7 @@ It transcribes **audio to text** on the CPU, without WSL, Python, or a GPU.
 > from Settings.
 
 > **First run:** you do not need to edit JSON or install whisper.cpp by hand.
-> In Desktop, open **Settings → Voice dictation**, choose `whisper.cpp`, install
+> In Desktop, open **Settings → OpenCode Dictate**, choose `whisper.cpp`, install
 > ffmpeg, and press **Download engine**. In the TUI, open `/ajustes-voz` or start
 > `/dictado`; it offers to download the missing engine. Desktop downloads only
 > when you press the button.
@@ -46,7 +46,7 @@ No Python, `cmake`, or GPU is needed.
 `whisper-server` only understands mono 16 kHz WAV. The window records WebM/Opus,
 so the plugin uses `ffmpeg` to convert the audio before transcribing.
 
-- **Check**: in Settings → Voice dictation → whisper.cpp you will see an
+- **Check**: in Settings → OpenCode Dictate → whisper.cpp you will see an
   **ffmpeg** row with the detected version or a warning that it is missing.
 - **Windows**: press **Install ffmpeg**. The plugin runs:
   ```powershell
@@ -66,9 +66,9 @@ so the plugin uses `ffmpeg` to convert the audio before transcribing.
 
 ## Install from the plugin
 
-1. Install the plugin (`opencode plugin add opencode-voice-dictation`) and
+1. Install the plugin ([instructions](../README.md#install)) and
    restart OpenCode Desktop.
-2. Open **Settings → Voice dictation**.
+2. Open **Settings → OpenCode Dictate**.
    - On Windows choose `whisper.cpp (local, native)`.
    - On Linux it is the engine shown by default.
 3. Check the **ffmpeg** row. If it is missing, press **Install ffmpeg**.
@@ -194,8 +194,8 @@ whisper-server (persistent process)
 
 ## Custom vocabulary
 
-Use the **Terms** pill next to Dictate/Read, or **Settings → Voice dictation →
-Global vocabulary / Project vocabulary**, to paste a comma-separated list of
+Use **Settings → OpenCode Dictate →
+Global vocabulary / Project vocabulary** to paste a comma-separated list of
 function names, flags, paths and product names.
 
 - Global terms apply to every project.
@@ -253,7 +253,7 @@ You can override the value in Settings or `/ajustes-voz` with 2, 4, 6, 8, 10,
 | Symptom | Cause / solution |
 |---|---|
 | “Whisper.cpp is not installed” | Press **Download engine** in Settings. |
-| I installed the plugin but dictation still asks for whisper.cpp | The plugin and the engine are separate downloads. Open Settings → Voice dictation → **Download engine**, or `/ajustes-voz` in the TUI. |
+| I installed the plugin but dictation still asks for whisper.cpp | The plugin and the engine are separate downloads. Open Settings → OpenCode Dictate → **Download engine**, or `/ajustes-voz` in the TUI. |
 | The download fails | Check internet, proxy, or firewall access to GitHub and Hugging Face. |
 | `ffmpeg` not found on Windows | Press **Install ffmpeg** in Settings or run `winget install --id Gyan.FFmpeg -e`. Restart OpenCode if it was just installed. |
 | `ffmpeg` not found on Linux | Press **Install ffmpeg** in Settings or run `sudo apt update && sudo apt install -y ffmpeg`. Check with `ffmpeg -version`. |

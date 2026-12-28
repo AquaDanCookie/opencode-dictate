@@ -1,35 +1,71 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-icon.png" width="88" alt="OpenCode Voice Dictation">
+  <img src="images/readme-icon.png?v=1" width="112" alt="OpenCode Dictate icon">
 </p>
 
 <h1 align="center">OpenCode Dictate</h1>
 
 <p align="center">
-  <strong>Dictate the prompt. Hear the answer. Never leave the editor.</strong><br>
-  Windows · Linux · macOS · 99 dictation languages · local-first
+  Dictate prompts in OpenCode Desktop and the terminal, and have the last
+  response read aloud. A fork of
+  <a href="https://github.com/evious/opencode-voice-dictation">opencode-voice-dictation</a>
+  that keeps a single button above the prompt.
 </p>
-
-A fork of [opencode-voice-dictation](https://github.com/evious/opencode-voice-dictation)
-by evious (Fran Carlos), used under the [MIT license](LICENSE).
-
-**Changed in this fork:** the desktop app shows only the Dictate button above the
-prompt. The Read and Terms buttons are gone; `Ctrl+Shift+L` still reads the last
-response, and vocabulary terms are in Settings → OpenCode Dictate.
-
-**Installing this fork:** run `npm install --ignore-scripts` in this folder, then
-add its path to `plugins` in the global `opencode.jsonc`. It is not on npm: the
-`opencode-dictate` package there is a different project. The install and update
-commands, links and screenshots below are from the original project.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-hero.png" alt="Dictate and Read pills above the OpenCode composer" width="100%">
+  <img alt="TypeScript 5.9" src="https://emblem.xdan.cc/badge.svg?label=typescript&amp;message=5.9&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%238B7CF6&amp;icon=typescript">
+  <img alt="Platform: Windows, Linux and macOS" src="https://emblem.xdan.cc/badge.svg?label=platform&amp;message=Windows%20%2F%20Linux%20%2F%20macOS&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%238B7CF6&amp;icon=material-symbols:desktop-windows">
+  <img alt="License: MIT" src="https://emblem.xdan.cc/badge.svg?label=license&amp;message=MIT&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%238B7CF6&amp;icon=material-symbols:license">
 </p>
 
-An [OpenCode](https://opencode.ai) V2 plugin that adds voice to the desktop app
-and the TUI. Dictate with Win+H, `System.Speech`, whisper.cpp, WhisperX or
-Nemotron; read the last response with Edge neural voices, system voices, or
-optional offline Piper voices. Audio stays local except for the optional Edge
-voice.
+<p align="center">
+  <img src="images/dictate-button.png?v=1" alt="The Dictate button above the OpenCode Desktop prompt">
+</p>
+
+---
+
+## What this fork changes
+
+- The desktop app shows only the Dictate button above the prompt. The Read and
+  Terms buttons are gone.
+- `Ctrl+Shift+L` still reads the last response, and vocabulary terms are in
+  **Settings → OpenCode Dictate**.
+- The plugin is called OpenCode Dictate in Settings.
+
+The terminal part, the engines and the voices are the same as in the original by
+evious (Fran Carlos), used under the [MIT license](LICENSE). Most of this page is
+the original documentation, updated for the changes above.
+
+## Install
+
+You need OpenCode 2.6.1 or newer. Download the archive from the
+[latest release](https://github.com/AquaDanCookie/opencode-dictate/releases/latest),
+then:
+
+```bash
+mkdir -p ~/.config/opencode/plugin-sources
+tar xzf opencode-dictate-v0.26.2-dictate.1.tar.gz -C ~/.config/opencode/plugin-sources
+cd ~/.config/opencode/plugin-sources/opencode-dictate
+npm install --omit=dev --ignore-scripts
+```
+
+Add the folder to `plugins` in the global `opencode.jsonc`, using your own
+absolute path:
+
+```jsonc
+{
+  "plugins": ["file:///absolute/path/to/opencode-dictate"]
+}
+```
+
+Restart OpenCode and approve the plugin when it asks. Remove
+`opencode-voice-dictation` from the list if you had it, because both use the same
+plugin ID. This fork is not on npm: the `opencode-dictate` package there is a
+different project.
+
+To update, unpack a newer release over the folder and run the `npm install` line
+again.
+
+## What it does
 
 > **Version requirement:** the Desktop GUI part uses OpenCode's Psychoscript
 > `plugin.toml` format and requires **OpenCode 2.6.1 or newer** (recommended:
@@ -39,7 +75,7 @@ voice.
 - **Dictation**: click the pill and Windows 11 voice typing (Win+H) opens,
   writing into the prompt with its neural engine. You can also use the offline
   `System.Speech` engine from Settings.
-- **Read aloud**: press “Read” and the last response is spoken. In Desktop, an
+- **Read aloud**: press `Ctrl+Shift+L` and the last response is spoken. In Desktop, an
   overlay shows the full transcript, highlights the word being read, and lets
   you click any word to continue from there.
 - **TUI**: `/dictado`, `/leer`, and `/pausar` in the terminal. On Windows it can
@@ -48,12 +84,12 @@ voice.
   or stop dictation.
 - **Offline engines**: `System.Speech`, whisper.cpp and Nemotron work without
   internet. whisper.cpp runs on the CPU on Windows and Linux without WSL or
-  Python. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md).
+  Python. See [the guide](docs/whispercpp.md).
 - **Nemotron Streaming (local)**: GPU/CPU local transcription. Downloads a GGUF
   model once; audio stays local. The TUI and this Psychoscript Desktop GUI
   transcribe the recording on stop (batch); the server still supports the
   streaming RPCs for older clients. See
-  [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/nemotron.md).
+  [the guide](docs/nemotron.md).
 - **No clipboard on Desktop**: read-aloud uses `composer.insert()` at the cursor
   position, without stealing focus or simulating `Ctrl+V`. The Linux TUI can use
   the clipboard to insert dictation when there is no prompt API.
@@ -64,7 +100,7 @@ voice.
   locales Microsoft offers. The default is Automatic, which follows OpenCode's
   language.
 - **Local WhisperX (advanced)**: dictation with WhisperX in WSL and an NVIDIA
-  GPU. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md).
+  GPU. See [the guide](docs/whisperx.md).
 - **Windows, Linux and macOS**: the app declares `os: ["windows", "linux",
   "macos"]`. macOS currently uses Nemotron Streaming locally; the TUI is still
   Windows/Linux-only.
@@ -73,19 +109,15 @@ voice.
 > enable it (it lists its source and the `process`, `microphone` and
 > `server-write` capabilities). If it is not listed, open
 > **Settings → Extensions → Plugins** and press **Reload**. Then open
-> **Settings → Voice dictation** to choose the engine and download
+> **Settings → OpenCode Dictate** to choose the engine and download
 > whisper.cpp/ffmpeg if needed. On Windows, Win+H works without downloading
 > anything. In the TUI, use `/ajustes-voz`.
 
-## See it in action
+## Screenshots
 
-| Dictation states | Six interface languages |
-|:---:|:---:|
-| <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-states.png" width="420" alt="Dictate, recording and transcribing states"> | <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-ui-languages.png" width="420" alt="Interface language selector with six languages"> |
+The settings page in OpenCode Desktop, shown at its defaults on Linux:
 
-| 99 dictation languages | TUI settings |
-|:---:|:---:|
-| <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-dictation-languages.png" width="420" alt="Dictation language selector"> | <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-tui.png" width="420" alt="TUI settings menu"> |
+![OpenCode Dictate settings, with the language, microphone, engine and model options](images/dictate-settings.png?v=1)
 
 ## Languages
 
@@ -99,7 +131,7 @@ voice.
 - The language of reading and the language of dictation are separate settings,
   so you can read in one language and dictate in another.
 - **Custom vocabulary** (global and per project) is available for whisper.cpp
-  and WhisperX. Edit it from the **Terms** pill on Desktop, or from
+  and WhisperX. Edit it in **Settings → OpenCode Dictate** on Desktop, or from
   `/ajustes-voz` (`/voice-settings`) in the TUI. Nemotron is tuned for local
   GPU/CPU transcription (batch on stop in the current Desktop/TUI) and does not
   use the glossary yet.
@@ -113,44 +145,18 @@ voice.
   glossary. Nemotron's 32 locales do not include Indonesian; use whisper.cpp or
   WhisperX for Indonesian.
 
-## Quick install
-
-Requires **OpenCode 2.6.1+** (use the current OpenCode release). On OpenCode
-2.5.x or older install `opencode-voice-dictation@0.24.5` instead.
-
-```bash
-opencode plugin add opencode-voice-dictation@latest
-```
-
-Approve the plugin in OpenCode Desktop (or **Settings → Extensions → Plugins →
-Reload**) and open the TUI again. The plugin is registered in the global
-`opencode.json(c)` of the environment where you run the command.
-
-Update:
-
-```bash
-opencode plugin update opencode-voice-dictation
-```
-
-You can also install it directly from the repository (the Psychoscript GUI
-files under `gui/` are committed):
-
-```bash
-opencode plugin add github:evious/opencode-voice-dictation
-```
-
-### After installing: first run
+## First run
 
 You do not need to edit `opencode.json` or install whisper.cpp by hand. The
 plugin can download the engine, model, and ffmpeg from its own settings.
 
 | Environment | First steps |
 |---|---|
-| **Windows Desktop** | Win+H works out of the box. For local/offline dictation: **Settings → Voice dictation → Dictation engine → `whisper.cpp` → Install ffmpeg → Download engine → Check**. |
-| **Linux Desktop** | `whisper.cpp` is the default engine. Open **Settings → Voice dictation**, press **Install ffmpeg** if needed, choose a model, press **Download engine**, then **Check**. |
+| **Windows Desktop** | Win+H works out of the box. For local/offline dictation: **Settings → OpenCode Dictate → Dictation engine → `whisper.cpp` → Install ffmpeg → Download engine → Check**. |
+| **Linux Desktop** | `whisper.cpp` is the default engine. Open **Settings → OpenCode Dictate**, press **Install ffmpeg** if needed, choose a model, press **Download engine**, then **Check**. |
 | **Windows TUI** | Open `/ajustes-voz` → **Motor de dictado** → `whisper.cpp`. Install ffmpeg, choose the microphone, and press **Install whisper.cpp**. Win+H remains the zero-setup option. |
 | **Linux TUI** | Open `/ajustes-voz` and check/install whisper.cpp and ffmpeg. The first `/dictado` also offers to download what is missing. |
-| **Nemotron (Desktop/TUI)** | Settings → Voice dictation → `Nemotron Streaming (local)` → **Download engine**. Desktop and TUI transcribe the recording on stop (batch). |
+| **Nemotron (Desktop/TUI)** | Settings → OpenCode Dictate → `Nemotron Streaming (local)` → **Download engine**. Desktop and TUI transcribe the recording on stop (batch). |
 | **macOS Desktop** | Install `ffmpeg` with `brew install ffmpeg`, grant microphone access, choose `Nemotron Streaming (local)`, and download the model. Apple Silicon uses Metal; Intel uses CPU. |
 
 **Desktop downloads only when you press the button.** The TUI offers a download
@@ -164,9 +170,7 @@ The first download needs internet. Binaries come from the official
 The package exports a TUI part for Windows and Linux. Dictate and listen to the
 last response without leaving the terminal:
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-tui.png" alt="TUI settings menu" width="70%">
-</p>
+![TUI settings menu](images/readme-tui.png?v=1)
 
 | Command | Shortcut | Action |
 | --- | --- | --- |
@@ -227,7 +231,7 @@ Options in `opencode.jsonc`:
 ```jsonc
 "plugins": [
   {
-    "package": "opencode-voice-dictation",
+    "package": "file:///absolute/path/to/opencode-dictate",
     "options": {
       "model": "base-q5_1",
       "language": "auto",
@@ -277,7 +281,7 @@ menu saves to the TUI's durable store; `opencode.jsonc` only seeds the values
 the first time. “Reset” applies the current `opencode.jsonc` options again. TUI
 dictation and read-aloud settings are independent from OpenCode Desktop; the
 **interface language** is not: choose it in `/ajustes-voz` → **Interface
-language**, and it is the same as Desktop → Settings → Voice dictation.
+language**, and it is the same as Desktop → Settings → OpenCode Dictate.
 
 ### Long dictations
 
@@ -301,7 +305,7 @@ It reloads live, without restarting the TUI. If the file does not exist, create
 it with that content. You can also see the path from `/ajustes-voz` → **Show
 full dictation text**. The plugin does not modify that file.
 
-Full guide: [`docs/tui.md`](https://github.com/evious/opencode-voice-dictation/blob/main/docs/tui.md).
+Full guide: [`docs/tui.md`](docs/tui.md).
 
 ## Compatibility
 
@@ -316,8 +320,8 @@ tested with OpenCode **2.6.1**. The GUI plugin API is experimental
 | `0.24.x` (legacy) | 2.5.x or older | Electron bundle `dist/gui-experimental.cjs` |
 
 Prefer keeping OpenCode on its current version and updating the plugin. If you
-must stay on an older OpenCode (2.5.x or earlier), install the previous plugin
-line instead:
+must stay on an older OpenCode (2.5.x or earlier), install the previous line of the
+original plugin instead:
 
 ```bash
 opencode plugin add opencode-voice-dictation@0.24.5
@@ -452,18 +456,16 @@ press **Reload** in **Settings → Extensions → Plugins**.
 | Dictation shortcut | `Ctrl+Shift+M`, `Ctrl+Shift+D` or `Ctrl+Space` (configurable in Settings → Keybinds) |
 | TUI dictation shortcut | `<leader>d` (default `Ctrl+X`, then `D`), `Ctrl+Space` or `F8` |
 | Dictation command | `/dictado` in the prompt |
-| Custom vocabulary | Desktop: **Terms** pill next to Dictate/Read, or Settings → Voice dictation → Global/Project vocabulary. TUI: `/ajustes-voz` (`/voice-settings`) → **Global terms** / **Project terms**. Whisper engines only. |
-| Read the last message | Click the “Read” pill, or press `Ctrl+Shift+L` |
+| Custom vocabulary | Desktop: Settings → OpenCode Dictate → Global/Project vocabulary. TUI: `/ajustes-voz` (`/voice-settings`) → **Global terms** / **Project terms**. Whisper engines only. |
+| Read the last message | Press `Ctrl+Shift+L` |
 | Read command | `/leer` in the prompt |
-| Settings | Settings → Voice dictation, or the palette: “Voice dictation settings” |
+| Settings | Settings → OpenCode Dictate, or the palette: “Voice dictation settings” |
 
 The microphone pill shows the state: `Dictate`, `Starting…`, `Listening…`
 (System.Speech), `Dictating…` (Win+H), and `Retry dictation` if something fails.
 The labels follow the selected interface language.
 
-The “Read” pill changes to `Reading…`. While reading, pressing it opens a menu
-with **Pause / Resume**, **Read again**, and **Stop**. Pause continues exactly
-where it left off. Dictating stops read-aloud and reading stops dictation, so
+Press `Ctrl+Shift+L` again to stop reading. Dictating stops read-aloud and reading stops dictation, so
 the microphone does not capture the speaker's voice.
 
 Text is inserted at the cursor position. If there is already text and it does
@@ -498,14 +500,14 @@ immediately.
 |---|---|---|
 | Windows Voice Typing (Win+H) | Windows 11, internet | Default on Windows |
 | System.Speech | Windows, offline | Available |
-| Local WhisperX (WSL) | WSL2 + Python + CUDA + NVIDIA | Advanced · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md) |
-| Native `whisper.cpp` | Windows/Linux, CPU, one-time download | Default on Linux; optional on Windows · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md) |
-| Nemotron Streaming (local) | Windows/Linux/macOS, CPU/Vulkan/Metal, 496–751 MB model | Optional · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/nemotron.md) |
+| Local WhisperX (WSL) | WSL2 + Python + CUDA + NVIDIA | Advanced · [guide](docs/whisperx.md) |
+| Native `whisper.cpp` | Windows/Linux, CPU, one-time download | Default on Linux; optional on Windows · [guide](docs/whispercpp.md) |
+| Nemotron Streaming (local) | Windows/Linux/macOS, CPU/Vulkan/Metal, 496–751 MB model | Optional · [guide](docs/nemotron.md) |
 | Google Cloud Speech-to-Text | API key, internet | Roadmap |
 | OpenAI (`gpt-4o-transcribe`) | API key, internet | Roadmap |
 | Deepgram / AssemblyAI | API key, internet | Roadmap |
 
-Choose the engine in **Settings → Voice dictation → Dictation engine**. On Linux
+Choose the engine in **Settings → OpenCode Dictate → Dictation engine**. On Linux
 `whisper.cpp` and `Nemotron Streaming (local)` appear; on Windows you get Win+H,
 System.Speech, WhisperX, whisper.cpp and Nemotron.
 
@@ -529,7 +531,6 @@ on the roadmap will only require an API key.
 | Focus the prompt when done | Yes | `System.Speech` only. Moves the cursor to the prompt after each phrase. |
 | Global vocabulary | — | Whisper engines. Comma-separated function names, flags, paths and product names. It biases recognition; it is not a guarantee. |
 | Project vocabulary | — | Whisper engines. Stored per workspace directory, so each project can have its own terms. |
-| Terms pill | — | Next to Dictate/Read. Opens the global and project vocabulary editors. Hidden for Nemotron. |
 | Test microphone | — | `System.Speech` only. Lists installed languages and checks the microphone. |
 | Environment Python | WhisperX venv path | WhisperX only. Python from the venv that has `whisperx`. |
 | Model (WhisperX) | `large-v3-turbo` | WhisperX only. `large-v3` or `medium` if you need something else. |
@@ -594,16 +595,16 @@ voice models; you install the engine and choose a voice yourself.
    ```
 
    The plugin detects `python3`/`python`/`py` with `piper_tts` or `piper`. For a
-   virtual environment or custom Python path, set **Settings → Voice dictation →
+   virtual environment or custom Python path, set **Settings → OpenCode Dictate →
    Piper → Python executable** and press **Check Piper**.
-2. In **Settings → Voice dictation**, set **Voice engine** to
+2. In **Settings → OpenCode Dictate**, set **Voice engine** to
    **Piper (offline, neural)** and press **Check Piper** if needed.
 3. Install a voice from the catalog or import your own `.onnx` model together
    with its matching `.onnx.json` config and optional `MODEL_CARD`. Voices marked
    **Verified commercial use** were checked against Piper's commercial-use
    documentation; entries marked **License unverified** show a warning and ask
    for explicit confirmation before downloading.
-4. Choose the reading voice and press **Test voice** or the **Read** pill.
+4. Choose the reading voice and press **Test voice** or `Ctrl+Shift+L`.
 
 In the TUI, `/ajustes-voz` → reading engine → **Piper (offline)** lets you choose
 a voice and install, import, delete, or synchronize Piper voices. WSL projects
@@ -659,32 +660,32 @@ that password.
 
 | Symptom | Cause / solution |
 |---|---|
-| The Windows bar does not appear when I press “Dictate” | Open Settings → Voice dictation → **Test Win+H**. If it still does not appear, check Settings → Accessibility → Voice typing, and make sure Kaspersky is not blocking the synthetic shortcut. |
+| The Windows bar does not appear when I press “Dictate” | Open Settings → OpenCode Dictate → **Test Win+H**. If it still does not appear, check Settings → Accessibility → Voice typing, and make sure Kaspersky is not blocking the synthetic shortcut. |
 | Win+H opens but does not type into the prompt | Click the text box before dictating; the plugin focuses the composer, but another window may have stolen focus. |
 | I want dictation without Win+H | Change **Dictation engine** to `System.Speech (offline)` or native `whisper.cpp`. |
 | “The speech recognition language es-ES is not installed” | Affects `System.Speech` only. Install the **speech recognition** language pack, not just the display pack. |
 | “Windows has no speech recognizer installed” | Same case: there is no speech language installed. |
 | “No microphone is available” | Check Settings → System → Sound → Input and the default microphone. |
 | The engine stops unexpectedly | Another process may be using the microphone in exclusive mode. Run the microphone test in Settings. |
-| The pills and Settings → Voice dictation disappeared after updating OpenCode | OpenCode 2.6+ no longer loads legacy Electron `.cjs` GUI bundles (`legacy Electron .cjs GUI bundle is no longer supported; migrate to Psychoscript plugin.toml` in `~/.local/share/opencode/log/opencode.log`). Update the plugin to 0.25+ and use OpenCode 2.6.1+; on OpenCode 2.5.x or older keep plugin `0.24.5`. |
+| The pills and Settings → OpenCode Dictate disappeared after updating OpenCode | OpenCode 2.6+ no longer loads legacy Electron `.cjs` GUI bundles (`legacy Electron .cjs GUI bundle is no longer supported; migrate to Psychoscript plugin.toml` in `~/.local/share/opencode/log/opencode.log`). Update the plugin to 0.25+ and use OpenCode 2.6.1+; on OpenCode 2.5.x or older keep plugin `0.24.5`. |
 | The plugin does not appear in Settings → Extensions → Plugins | Check the global `opencode.json(c)` path and press **Reload**; restart OpenCode Desktop if it cached the old `package.json` export. |
 | The plugin is listed but did nothing | Accept the one-time enable prompt listing its capabilities (`process`, `microphone`, `server-write`), or turn its switch on in Settings → Extensions → Plugins. |
 | Nemotron no longer shows partial text while speaking on Desktop | The Psychoscript host capture returns audio on stop, so Desktop transcribes in batch like the TUI. |
-| My old Desktop settings/terms reset after updating | The GUI store backend changed from the Electron bridge to the Psychoscript host store; choose engine, microphone and terms again in Settings → Voice dictation. |
+| My old Desktop settings/terms reset after updating | The GUI store backend changed from the Electron bridge to the Psychoscript host store; choose engine, microphone and terms again in Settings → OpenCode Dictate. |
 | Nothing is transcribed | Raise the microphone input level and, with `System.Speech`, lower the minimum confidence to 0.2. |
 | “The system has no voices installed for read-aloud” | Install a system voice, or use Edge (online). The plugin tries Chromium voices and falls back to SAPI on Windows. |
 | Read-aloud cuts off or has no sound | Try “Test voice” in Settings; if it plays there, the problem is the app's output device. |
 | “Open a conversation to read its last message” | On Home or in a new chat with no messages there is no response to read. |
-| WhisperX stays on “Transcribing…” | The worker did not start. Check the toast: Python path, CUDA, or Hugging Face token. Guide: <https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md>. |
-| whisper.cpp says “not installed” | Go to Settings → Voice dictation → **Download engine**. It requires internet the first time. |
-| I installed the plugin but dictation asks for whisper.cpp | The engine and model are separate downloads. Open Settings → Voice dictation → **Download engine**, or use `/ajustes-voz` in the TUI. |
+| WhisperX stays on “Transcribing…” | The worker did not start. Check the toast: Python path, CUDA, or Hugging Face token. Guide: <docs/whisperx.md>. |
+| whisper.cpp says “not installed” | Go to Settings → OpenCode Dictate → **Download engine**. It requires internet the first time. |
+| I installed the plugin but dictation asks for whisper.cpp | The engine and model are separate downloads. Open Settings → OpenCode Dictate → **Download engine**, or use `/ajustes-voz` in the TUI. |
 | whisper.cpp fails to download on Windows | Check internet access to GitHub and Hugging Face. The download is `whisper-bin-x64.zip` plus the model. |
 | Windows warns about `whisper-server.exe` | SmartScreen or antivirus may flag the downloaded binary. Allow it only if you trust the official `ggml-org/whisper.cpp` release. |
 | ffmpeg is missing on Windows | Press **Install ffmpeg** in whisper.cpp settings. It uses `winget install --id Gyan.FFmpeg`. If `winget` is unavailable, install it manually or restart OpenCode after installing. |
-| ffmpeg is missing or audio conversion fails | Settings → Voice dictation → whisper.cpp → **Install ffmpeg**, or run `sudo apt install -y ffmpeg`. The engine cannot transcribe without ffmpeg. |
+| ffmpeg is missing or audio conversion fails | Settings → OpenCode Dictate → whisper.cpp → **Install ffmpeg**, or run `sudo apt install -y ffmpeg`. The engine cannot transcribe without ffmpeg. |
 | whisper.cpp fails to start | Check that `ffmpeg` is on `PATH` (`ffmpeg -version`) and that the binary is compatible with your `glibc` (Ubuntu 22.04+). |
 | whisper.cpp is very slow | Use `base-q5_1` or `small-q5_1`; `medium-q5_0` and `large-v3-turbo-q5_0` need more CPU. The first transcription loads the model. |
-| Nemotron says “not installed” | Settings → Voice dictation → **Download engine**, or `/ajustes-voz` → **Instalar Nemotron**. |
+| Nemotron says “not installed” | Settings → OpenCode Dictate → **Download engine**, or `/ajustes-voz` → **Instalar Nemotron**. |
 | Nemotron runtime does not load | Reinstall the plugin so the native `transcribe-cpp` package resolves. **For a local checkout, run `npm install` in the plugin folder and reload OpenCode.** On Windows install the VC++ 2015–2022 Redistributable. |
 | Nemotron uses CPU instead of the GPU | The Vulkan driver/loader is not available. Update the GPU driver; CPU still works. |
 | Dictation appears as “pasted N lines” or `[Pasted ~N lines]` | This is the TUI's paste summary. Set `"prompt": { "paste": "full" }` in `~/.config/opencode/cli.json` (Windows: `C:\Users\<user>\.config\opencode\cli.json`). It reloads live. |
@@ -836,10 +837,10 @@ Guides:
 
 ## Feedback
 
-Testing feedback, language pairs and feature ideas are welcome in
-[the pinned beta thread](https://github.com/evious/opencode-voice-dictation/issues/3).
-For reproducible bugs, use the **Bug report** template; for ideas, use the
-**Feature request** template.
+Report problems with this fork in
+[its issues](https://github.com/AquaDanCookie/opencode-dictate/issues). Problems
+that also happen in the original belong in
+[opencode-voice-dictation](https://github.com/evious/opencode-voice-dictation/issues).
 
 `npm run typecheck` validates the TypeScript server/TUI types, and `npm test`
 runs the text, Windows TUI, Linux TUI, Nemotron, and GUI tests
@@ -851,18 +852,6 @@ read-aloud, Piper voice import/delete, platform engine switching, and errors. CI
 and macOS Intel; a manual `macOS ARM64` workflow validates Metal when a runner is
 available.
 
-## Publishing
+## License
 
-Maintainers:
-
-```bash
-npm login
-npm version patch   # or minor / major
-npm publish
-git push --tags
-```
-
-The release workflow creates the GitHub release when a `v*` tag is pushed. It
-checks that the tag matches `package.json`, publishes to npm when `NPM_TOKEN` is
-configured and the version is not already published, and skips both steps
-cleanly otherwise.
+[MIT](LICENSE). The original plugin is by evious (Fran Carlos).

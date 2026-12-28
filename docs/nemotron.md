@@ -45,7 +45,7 @@ whisper.cpp or WhisperX.
 
 ## Install from Settings
 
-1. Open **Settings → Voice dictation**.
+1. Open **Settings → OpenCode Dictate**.
 2. Choose **Nemotron Streaming (local)** as the dictation engine.
 3. Choose the model (`Q8_0`, `Q5_K_M` or `Q4_K_M`).
 4. Press **Download engine**. The row shows real progress and can be cancelled.
@@ -93,7 +93,7 @@ Initial values in `opencode.jsonc`:
 ```jsonc
 "plugins": [
   {
-    "package": "opencode-voice-dictation",
+    "package": "file:///absolute/path/to/opencode-dictate",
     "options": {
       "dictation": "nemotron",
       "nemotronModel": "q5_k_m",
@@ -108,7 +108,7 @@ Initial values in `opencode.jsonc`:
 
 | Symptom | Cause / solution |
 |---|---|
-| “Nemotron is not installed” | Settings → Voice dictation → **Download engine**. |
+| “Nemotron is not installed” | Settings → OpenCode Dictate → **Download engine**. |
 | “runtime unavailable” | The native `transcribe-cpp` package did not load. Reinstall the plugin and check the OpenCode server log. **For a local checkout, run `npm install` in the plugin folder.** On Windows, install the VC++ 2015–2022 Redistributable. |
 | It uses CPU instead of the GPU | The Vulkan driver/loader is missing. Update the GPU driver. CPU still works. |
 | The first transcription is slow | The model is loading. Later runs are faster. |

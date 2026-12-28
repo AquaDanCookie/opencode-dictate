@@ -97,7 +97,7 @@ independent from OpenCode Desktop.
 
 The **interface language** is the exception: it is stored on the server and
 shared by Desktop and TUI. If you switch to English, Português, Русский, 中文 or
-Français in **Settings → Voice dictation → Interface language** in Desktop, the
+Français in **Settings → OpenCode Dictate → Interface language** in Desktop, the
 TUI uses it the next time you open `/ajustes-voz` (and vice versa). The
 `🎤 Dictate │ 🔊 Read │ ⏸ Pause` buttons are translated too. The Edge voice list
 follows the separate **reading language**.
@@ -281,7 +281,7 @@ them with `/ajustes-voz`:
 ```jsonc
 "plugins": [
   {
-    "package": "opencode-voice-dictation",
+    "package": "file:///absolute/path/to/opencode-dictate",
     "options": {
       "model": "base-q5_1",
       "language": "auto",

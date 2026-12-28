@@ -88,7 +88,7 @@ huggingface-cli login
 
 ## 3. Configure the plugin
 
-In **Settings → Voice dictation**:
+In **Settings → OpenCode Dictate**:
 
 | Setting | Value |
 |---|---|
@@ -126,7 +126,7 @@ WhisperX supports two mechanisms, and the plugin uses both:
   product names).
 - `initial_prompt` with a short `Glossary: …` sentence.
 
-The **Terms** pill next to Dictate/Read and **Settings → Voice dictation →
+**Settings → OpenCode Dictate →
 Global vocabulary / Project vocabulary** edit the list. Global terms apply
 everywhere; project terms are stored per workspace directory and are added after
 the global terms.

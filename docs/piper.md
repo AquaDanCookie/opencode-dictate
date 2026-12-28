@@ -18,7 +18,7 @@ pip install piper-tts
 
 The plugin checks for `python3 -m piper_tts`, `python3 -m piper`, `python -m
 piper_tts`, `python -m piper` and `py` on Windows. If you use a virtual
-environment or a non-standard Python path, open **Settings → Voice dictation →
+environment or a non-standard Python path, open **Settings → OpenCode Dictate →
 Piper → Python executable** and enter the path (for example
 `C:\Users\you\venv\Scripts\python.exe` or
 `/home/you/venv/bin/python`). Press **Check Piper** to verify it.
@@ -27,12 +27,12 @@ The plugin never runs `pip install` for you.
 
 ## 2. Choose Piper
 
-In **Settings → Voice dictation**:
+In **Settings → OpenCode Dictate**:
 
 1. Set **Voice engine** to **Piper (offline, neural)**.
 2. Press **Check Piper** if the status is not available yet.
 3. Install a voice from the catalog, or import one of your own (below).
-4. Pick the reading voice and press **Test voice** or use the **Read** pill.
+4. Pick the reading voice and press **Test voice** or press `Ctrl+Shift+L`.
 
 In the TUI, `/ajustes-voz` → **Motor de lectura** → **Piper (offline)**, then
 **Voz** to choose an installed voice. Voice installation and import are done in

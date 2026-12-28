@@ -1,11 +1,11 @@
 blank_issues_enabled: true
 contact_links:
   - name: Documentation
-    url: https://github.com/evious/opencode-voice-dictation#readme
+    url: https://github.com/AquaDanCookie/opencode-dictate#readme
     about: Install, settings, engines and troubleshooting.
   - name: Guides
-    url: https://github.com/evious/opencode-voice-dictation/tree/main/docs
+    url: https://github.com/AquaDanCookie/opencode-dictate/tree/main/docs
     about: whisper.cpp, WhisperX, Nemotron and the TUI.
   - name: Releases
-    url: https://github.com/evious/opencode-voice-dictation/releases
+    url: https://github.com/AquaDanCookie/opencode-dictate/releases
     about: Changelog and published versions.
