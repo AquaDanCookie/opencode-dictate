@@ -82,11 +82,9 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/plugin sources/opencode-dictate"
           test -s "$(node -p "const e = require('./package.json').exports['./gui-experimental']; e.default ?? e")"
-          node --input-type=module -e "
-            const plugin = await import('./src/index.ts');
-            if (!plugin.default) throw new Error('no plugin export');
-            console.log('loaded', Object.keys(plugin));
-          "
+          # OpenCode runs the TypeScript source directly; tsx does the same here.
+          echo "import plugin from './src/index.ts'; if (!plugin) process.exit(1); console.log('loaded', Object.keys(plugin));" > load.mts
+          npx --yes tsx load.mts
 
       - name: Upload build
         uses: actions/upload-artifact@v7
