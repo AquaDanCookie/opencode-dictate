@@ -87,7 +87,7 @@ module.exports = plugin.defineWindow((ctx) => {
     threads: 0,
   })
   const nemotron = makeStore(StoreService.Value("nemotron", {}), {
-    model: "q5_k_m",
+    model: "cohere-nano",
     language: "auto",
     chunkMs: 240,
   })
@@ -380,6 +380,10 @@ module.exports = plugin.defineWindow((ctx) => {
       })
       if (!handle) throw new Error(t("error.mic"))
       recordingHandle = handle
+      if (localMode() === "nemotron") {
+        // Loads the model while the user speaks. Errors show up on transcribe.
+        void rpc("nemotronWarm", { model: nemotron.get().model }, { timeout: 120 }).catch(() => {})
+      }
       whisperState = "recording"
       touch()
     } catch (cause) {

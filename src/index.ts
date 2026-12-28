@@ -12,6 +12,7 @@ import {
 import {
   cancelNemotronInstall,
   listNemotronModels,
+  modelLanguages,
   NemotronEngine,
   nemotronInstallProgress,
 } from "./nemotron/server.js"
@@ -75,6 +76,7 @@ export default Plugin.define({
       nemotronInstallProgress: async () => nemotronInstallProgress(),
       nemotronCancelInstall: async () => cancelNemotronInstall(),
       nemotronInstall: async (input) => nemotron.install((input as { model: string }).model),
+      nemotronWarm: async (input) => nemotron.warm((input as { model: string }).model),
       nemotronTranscribe: async (input) =>
         nemotron.transcribe(
           input as { audio: string; mime: string; language: string; model: string },
@@ -100,8 +102,11 @@ export default Plugin.define({
                 : [],
       }),
       speechLanguages: async (input) => {
-        const { engine } = input as { engine: string }
+        const { engine, model } = input as { engine: string; model?: string }
         if (engine !== "nemotron") return SPEECH_LANGUAGES
+
+        const fixed = model ? modelLanguages(model) : undefined
+        if (fixed) return SPEECH_LANGUAGES.filter((language) => fixed.includes(language.code))
 
         // The runtime knows the exact set shipped by the loaded GGUF. Until a
         // model is loaded, fall back to the documented production locales.

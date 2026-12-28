@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { execFileSync, spawnSync } = require("node:child_process")
 const { mkdirSync, readFileSync, rmSync, writeFileSync } = require("node:fs")
 const { join } = require("node:path")
 const { tmpdir } = require("node:os")
@@ -57,7 +58,25 @@ function loadTs(file, requireFn) {
   return module.exports
 }
 
+class WorkerExit extends Error {}
+
+const worker = { loads: [], runs: [], crashOn: "" }
+
+class FakeWorker {
+  async load(file, backend) {
+    worker.loads.push({ file, backend })
+    return { backend: `fake-${backend}`, languages: ["en", "es"] }
+  }
+  async transcribe(pcm, language, style) {
+    worker.runs.push({ samples: pcm.length, language, style })
+    if (worker.loads.at(-1).backend === worker.crashOn) throw new WorkerExit("SIGSEGV")
+    return { text: " Hello,\n world. ", language: "" }
+  }
+  stop() {}
+}
+
 const mocks = {
+  "./client.js": { TranscribeWorker: FakeWorker, WorkerExit },
   "transcribe-cpp": {
     TranscribeModel: {
       async load() {
@@ -134,6 +153,47 @@ async function run() {
       failed = true
     }
     if (!failed) throw new Error("unsupported language must throw")
+  })
+
+  const wav = (seconds) => {
+    const file = join(home, "tone.wav")
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", `sine=duration=${seconds}`, file])
+    return readFileSync(file).toString("base64")
+  }
+  const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0
+
+  if (hasFfmpeg) {
+    await test("Cohere transcribes in clean style on one line", async () => {
+      writeFileSync(join(modelDir, "cohere-transcribe-2.0-nano-Q8_0.gguf"), "fake model")
+      const engine = new NemotronEngine()
+      const result = await engine.transcribe({ audio: wav(1), mime: "audio/wav", language: "en", model: "cohere-nano" })
+      if (result.text !== "Hello, world.") throw new Error(JSON.stringify(result.text))
+      const run = worker.runs.at(-1)
+      if (run.style !== "clean" || run.language !== "en") throw new Error(JSON.stringify(run))
+    })
+
+    await test("a crash on the GPU retries the same audio on the CPU", async () => {
+      worker.crashOn = "auto"
+      const engine = new NemotronEngine()
+      const result = await engine.transcribe({ audio: wav(1), mime: "audio/wav", language: "auto", model: "cohere-nano" })
+      worker.crashOn = ""
+      if (result.text !== "Hello, world.") throw new Error(result.text)
+      if (worker.loads.at(-1).backend !== "cpu") throw new Error("no CPU retry")
+    })
+
+    await test("an accidental click returns no text", async () => {
+      const runs = worker.runs.length
+      const engine = new NemotronEngine()
+      const result = await engine.transcribe({ audio: wav(0.1), mime: "audio/wav", language: "auto", model: "cohere-nano" })
+      if (result.text !== "" || worker.runs.length !== runs) throw new Error("the model ran")
+    })
+  }
+
+  await test("a missing model is reported before starting the worker", async () => {
+    const loads = worker.loads.length
+    const result = await new NemotronEngine().warm("q8_0")
+    if (result.ok || !/not installed/.test(result.error)) throw new Error(JSON.stringify(result))
+    if (worker.loads.length !== loads) throw new Error("worker started")
   })
 
   rmSync(home, { recursive: true, force: true })

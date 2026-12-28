@@ -323,6 +323,7 @@ export const VoiceRpc = {
         type: "object",
         properties: {
           engine: { type: "string" },
+          model: { type: "string" },
         },
         required: ["engine"],
         additionalProperties: false,
@@ -467,6 +468,20 @@ export const VoiceRpc = {
           error: { type: "string" },
         },
         required: ["ok", "model", "error"],
+        additionalProperties: false,
+      },
+    },
+    nemotronWarm: {
+      input: {
+        type: "object",
+        properties: { model: { type: "string" } },
+        required: ["model"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok", "error"],
         additionalProperties: false,
       },
     },

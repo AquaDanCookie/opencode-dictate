@@ -122,7 +122,10 @@ function createSettings(deps) {
   const patchNemotron = (change) => {
     nemotron.patch(change)
     touch()
-    if (change.model !== undefined) void readNemotronStatus().catch(() => {})
+    if (change.model !== undefined) {
+      void readNemotronStatus().catch(() => {})
+      void loadSpeechLanguages("nemotron")
+    }
   }
 
   const appLanguage = () => baseLanguage(appLocale())
@@ -472,7 +475,10 @@ function createSettings(deps) {
     }
 
     try {
-      const list = await rpc("speechLanguages", { engine: mode })
+      const list = await rpc(
+        "speechLanguages",
+        mode === "nemotron" ? { engine: mode, model: nemotron.get().model } : { engine: mode },
+      )
       state.engineLanguages = Array.isArray(list) && list.length > 0 ? list : SPEECH_LANGUAGES
     } catch {
       state.engineLanguages = mode === "nemotron" ? NEMOTRON_LANGUAGES : SPEECH_LANGUAGES
@@ -1379,9 +1385,10 @@ function createSettings(deps) {
           t("nemotron.model"),
           t("nemotron.model.description"),
           selectControl(t("nemotron.model"), nem.model, [
-            { value: "q8_0", label: "Q8_0 · 751 MB" },
-            { value: "q5_k_m", label: `Q5_K_M · 560 MB · ${t("models.recommended")}` },
-            { value: "q4_k_m", label: "Q4_K_M · 496 MB" },
+            { value: "cohere-nano", label: `Cohere Transcribe 2 Nano · 503 MB · ${t("models.recommended")}` },
+            { value: "q8_0", label: "Nemotron Q8_0 · 751 MB" },
+            { value: "q5_k_m", label: "Nemotron Q5_K_M · 560 MB" },
+            { value: "q4_k_m", label: "Nemotron Q4_K_M · 496 MB" },
           ], (value) => patchNemotron({ model: value })),
         ),
       )

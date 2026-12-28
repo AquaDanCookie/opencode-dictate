@@ -20,6 +20,7 @@ import { join } from "node:path"
 import { Readable, Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { resolveWhisperThreads } from "./threads.js"
+import { joinSegments } from "./transcript.js"
 
 const RELEASE = "v1.9.2"
 const X64_TARBALL = `https://github.com/ggml-org/whisper.cpp/releases/download/${RELEASE}/whisper-bin-ubuntu-x64.tar.gz`
@@ -693,6 +694,11 @@ export class WhisperCppEngine {
 
       const form = new FormData()
       form.append("file", new Blob([new Uint8Array(readFileSync(wav))], { type: "audio/wav" }), "audio.wav")
+      // v1.9.2 wraps the text every 60 characters, even inside a word, unless
+      // token timestamps are off.
+      form.append("token_timestamps", "false")
+      form.append("beam_size", "5")
+      form.append("suppress_nst", "true")
       if (input.prompt) {
         form.append("prompt", input.prompt)
         form.append("carry_initial_prompt", "true")
@@ -707,7 +713,7 @@ export class WhisperCppEngine {
       const data = (await response.json()) as { text?: string }
 
       return {
-        text: (data.text ?? "").trim(),
+        text: joinSegments(data.text ?? ""),
         language: input.language || "",
       }
     } finally {

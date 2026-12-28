@@ -1,4 +1,23 @@
-# Nemotron Streaming (local)
+# Cohere / Nemotron (local)
+
+This engine runs two families of models with the same runtime. **Cohere
+Transcribe 2 Nano** is the default and the most accurate for its 14 languages.
+**Nemotron** covers 32 language-locales.
+
+The model runs in a separate process. It starts loading when you start recording
+and stops after 10 minutes without dictation, which frees the GPU memory. If it
+crashes on the GPU, the same recording is transcribed again on the CPU.
+
+## Cohere
+
+- `cohere-nano`: [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano),
+  Q8_0, 503 MB, Apache-2.0.
+- Languages: English, French, German, Italian, Spanish, Portuguese, Greek, Dutch,
+  Polish, Chinese, Japanese, Korean, Vietnamese and Arabic.
+- The plugin asks for its "clean" style, which leaves out fillers, repetitions and
+  false starts.
+
+## Nemotron
 
 The plugin can use NVIDIA's **Nemotron 3.5 ASR Streaming 0.6B** locally through
 [`transcribe.cpp`](https://github.com/handy-computer/transcribe.cpp). It is a
@@ -8,12 +27,12 @@ language ID and low-latency streaming.
 Audio never leaves the computer. The model is downloaded once and then runs
 offline.
 
-## Models
+### Nemotron models
 
 | Model | Size | Notes |
 |---|---:|---|
 | `Q8_0` | 751 MB | Highest accuracy |
-| `Q5_K_M` | 560 MB | Balanced default |
+| `Q5_K_M` | 560 MB | Balanced |
 | `Q4_K_M` | 496 MB | Smallest and fastest |
 
 The model transcribes 32 language-locales out of the box, including Spanish
@@ -25,7 +44,7 @@ model for its exact language list, so the selector only shows supported locales.
 Indonesian is not one of the 32 locales. For Indonesian dictation, use
 whisper.cpp or WhisperX.
 
-> Custom vocabulary is not used by Nemotron yet. The glossary is applied to
+> Custom vocabulary is not used by Cohere or Nemotron yet. The glossary is applied to
 > whisper.cpp and WhisperX only. The current Psychoscript Desktop GUI and the
 > TUI transcribe in batch when you stop; the server keeps the streaming RPCs for
 > older clients.
@@ -46,11 +65,11 @@ whisper.cpp or WhisperX.
 ## Install from Settings
 
 1. Open **Settings → OpenCode Dictate**.
-2. Choose **Nemotron Streaming (local)** as the dictation engine.
-3. Choose the model (`Q8_0`, `Q5_K_M` or `Q4_K_M`).
+2. Choose **Cohere / Nemotron (local)** as the dictation engine.
+3. Choose the model.
 4. Press **Download engine**. The row shows real progress and can be cancelled.
    The GGUF is verified against the Hugging Face SHA-256 metadata.
-5. Press **Check Nemotron**.
+5. Press **Check Cohere / Nemotron**.
 6. Start dictating.
 
 The model is stored in:
@@ -83,7 +102,7 @@ improvement.
 
 > The TUI is currently Windows/Linux-only. macOS support is Desktop-only for now.
 
-Open `/ajustes-voz` → **Motor de dictado** → `Nemotron Streaming (local)` and
+Open `/ajustes-voz` → **Motor de dictado** → `Cohere / Nemotron (local)` and
 install the model there if needed.
 
 ## Configuration
@@ -96,7 +115,7 @@ Initial values in `opencode.jsonc`:
     "package": "file:///absolute/path/to/opencode-dictate",
     "options": {
       "dictation": "nemotron",
-      "nemotronModel": "q5_k_m",
+      "nemotronModel": "cohere-nano",
       "chunkMs": 240,
       "language": "auto"
     }
@@ -120,5 +139,6 @@ Initial values in `opencode.jsonc`:
 
 - Audio is processed locally by `transcribe.cpp`.
 - The model comes from Hugging Face; after the first download it works offline.
-- The model is licensed under **OpenMDW-1.1**. The runtime is MIT.
-- The plugin does not send audio to NVIDIA, Microsoft or any cloud service.
+- Nemotron is licensed under **OpenMDW-1.1** and Cohere Transcribe 2 Nano under
+  **Apache-2.0**. The runtime is MIT.
+- The plugin does not send audio to Cohere, NVIDIA, Microsoft or any cloud service.

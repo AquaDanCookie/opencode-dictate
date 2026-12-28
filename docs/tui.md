@@ -60,8 +60,8 @@ on the dictation engine; pause works with Edge (SAPI has no real pause).
 - **Dictation engine** (Windows: `winh`, `whispercpp`, `nemotron`; Linux: `whispercpp`, `nemotron`)
 - **Microphone** (Windows local engines)
 - **Model** (`base-q5_1`, `small-q5_1`, `medium-q5_0`, `large-v3-turbo-q5_0`)
-- **Nemotron model** (`q8_0`, `q5_k_m`, `q4_k_m`)
-- **Language** (Automatic or any language the selected engine supports: whisper.cpp has 99, Nemotron has 32)
+- **Cohere / Nemotron model** (`cohere-nano`, `q8_0`, `q5_k_m`, `q4_k_m`)
+- **Language** (Automatic or any language the selected engine supports: whisper.cpp has 99, Nemotron has 32, Cohere has 14)
 - **Global terms** and **Project terms** (whisper.cpp only)
 - **Threads** (Automatic or 2–16)
 - **Streaming chunk** (240/480/1120 ms)
@@ -82,7 +82,7 @@ on the dictation engine; pause works with Edge (SAPI has no real pause).
 The 99 languages are **dictation** languages. Read-aloud uses the Edge or system
 voice catalog, which is separate and may not cover every dictation language.
 
-On Windows, choosing `whisper.cpp` or `Nemotron Streaming (local)` shows the
+On Windows, choosing `whisper.cpp` or `Cohere / Nemotron (local)` shows the
 local model, language, duration, insertion, microphone, and engine installation
 options. With Win+H those local options are hidden.
 
@@ -153,8 +153,8 @@ The first download needs internet. Binaries come from the official
 
 ### Nemotron Streaming
 
-- Open `/ajustes-voz` → **Motor de dictado** → `Nemotron Streaming (local)`.
-- Choose **Modelo Nemotron** (`q8_0`, `q5_k_m`, `q4_k_m`).
+- Open `/ajustes-voz` → **Motor de dictado** → `Cohere / Nemotron (local)`.
+- Choose **Modelo Nemotron** (`cohere-nano`, `q8_0`, `q5_k_m`, `q4_k_m`).
 - Use **Instalar Nemotron** to download the GGUF model.
 - Install ffmpeg if it is missing.
 - The TUI transcribes in batch: records, stops, then inserts the text.
@@ -295,7 +295,7 @@ them with `/ajustes-voz`:
       "dictation": "winh",
       "micDevice": "",
       "threads": 0,
-      "nemotronModel": "q5_k_m",
+      "nemotronModel": "cohere-nano",
       "chunkMs": 240
     }
   }
@@ -320,7 +320,7 @@ them with `/ajustes-voz`:
 | `dictation` | `winh` | Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or `nemotron`. |
 | `micDevice` | empty | Windows only. DirectShow microphone name; empty uses the first device. |
 | `threads` | 0 | whisper.cpp threads. `0` uses about 80% of the available CPUs (max 16); override with 2–16. |
-| `nemotronModel` | `q5_k_m` | Nemotron GGUF model (`q8_0`, `q5_k_m`, `q4_k_m`). |
+| `nemotronModel` | `cohere-nano` | Cohere or Nemotron GGUF model (`cohere-nano`, `q8_0`, `q5_k_m`, `q4_k_m`). |
 | `chunkMs` | 240 | Nemotron streaming chunk (`240`, `480`, `1120` ms). |
 
 ## WSL

@@ -251,3 +251,8 @@ export function uiLocale(tag: string | undefined): UiLocale {
   const base = baseLanguage(tag)
   return (UI_LOCALES as readonly string[]).includes(base) ? (base as UiLocale) : "auto"
 }
+
+/** Languages of Cohere Transcribe 2, which takes base codes. */
+export const COHERE_LANGUAGES: readonly string[] = [
+  "en", "fr", "de", "it", "es", "pt", "el", "nl", "pl", "zh", "ja", "ko", "vi", "ar",
+]

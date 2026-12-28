@@ -1096,6 +1096,9 @@ async function main() {
     await flush(15)
     assert(host.calls.rpc.some((entry) => entry.kind === "rpc" && entry.method === "nemotronTranscribe"), "nemotronTranscribe called")
     assert(!host.calls.rpc.some((entry) => entry.method === "nemotronFeed"), "no streaming feed")
+    const warm = host.calls.rpc.findIndex((entry) => entry.method === "nemotronWarm")
+    const transcribe = host.calls.rpc.findIndex((entry) => entry.method === "nemotronTranscribe")
+    assert(warm >= 0 && warm < transcribe, "the model loads while recording")
     assertEqual(host.calls.composer.inserted, "hola desde nemotron")
   })
 

@@ -30,6 +30,10 @@
 - `Ctrl+Shift+L` still reads the last response, and vocabulary terms are in
   **Settings → OpenCode Dictate**.
 - The plugin is called OpenCode Dictate in Settings.
+- Cohere Transcribe 2 Nano is available as a local dictation model. It is the
+  one to use for English and 13 other languages, see
+  [Better accuracy](#better-accuracy).
+- Dictated text stays on one line with whisper.cpp.
 
 The terminal part, the engines and the voices are the same as in the original by
 evious (Fran Carlos), used under the [MIT license](LICENSE). Most of this page is
@@ -45,7 +49,7 @@ Linux (macOS uses the same file):
 
 ```bash
 mkdir -p ~/.config/opencode/plugin-sources
-tar xzf opencode-dictate-v0.26.2-dictate.2-linux.tar.gz -C ~/.config/opencode/plugin-sources
+tar xzf opencode-dictate-v0.26.2-dictate.3-linux.tar.gz -C ~/.config/opencode/plugin-sources
 cd ~/.config/opencode/plugin-sources/opencode-dictate
 npm install --omit=dev --ignore-scripts
 ```
@@ -54,7 +58,7 @@ Windows, in PowerShell:
 
 ```powershell
 $plugins = "$HOME\.config\opencode\plugin-sources"
-Expand-Archive opencode-dictate-v0.26.2-dictate.2-windows.zip $plugins -Force
+Expand-Archive opencode-dictate-v0.26.2-dictate.3-windows.zip $plugins -Force
 cd $plugins\opencode-dictate
 npm.cmd install --omit=dev --ignore-scripts
 ```
@@ -77,6 +81,33 @@ different project.
 To update, unpack a newer release over the folder and run the `npm install` line
 again.
 
+## Better accuracy
+
+On Linux the default is whisper.cpp with `base-q5_1`, the smallest model. If it
+gets words wrong, change this in **Settings → OpenCode Dictate**:
+
+1. **Dictation engine**: `Cohere / Nemotron (local)`.
+2. **Model**: `Cohere Transcribe 2 Nano`, then **Download engine** (503 MB).
+
+It punctuates, leaves out "um" and "uh", and uses the GPU through Vulkan or Metal
+when there is one. Audio stays on your computer. It covers English, French,
+German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese,
+Korean, Vietnamese and Arabic. For other languages use Nemotron or a larger
+whisper.cpp model.
+
+Measured on 40 English clips with a Ryzen 5 5600X and an RTX 3060:
+
+| | whisper.cpp `base-q5_1` (CPU) | Cohere Transcribe 2 Nano (GPU) |
+|---|---:|---:|
+| Wrong words, TV monologues | 11.5% | 5.3% |
+| Wrong words, business calls | 27.7% | 10.4% |
+| Wrong words, coding prompts (synthetic voices) | 4.6% | 3.3% |
+| Time for a coding prompt | 1.4 s | 0.16 s |
+
+If words go missing, check the microphone too: a noise gate or noise suppression
+in your audio software can cut quiet speech before the plugin receives it. You
+can pick the unprocessed device in **Settings → OpenCode Dictate → Microphone**.
+
 ## What it does
 
 > **Version requirement:** the Desktop GUI part uses OpenCode's Psychoscript
@@ -97,7 +128,7 @@ again.
 - **Offline engines**: `System.Speech`, whisper.cpp and Nemotron work without
   internet. whisper.cpp runs on the CPU on Windows and Linux without WSL or
   Python. See [the guide](docs/whispercpp.md).
-- **Nemotron Streaming (local)**: GPU/CPU local transcription. Downloads a GGUF
+- **Cohere / Nemotron (local)**: GPU/CPU local transcription. Downloads a GGUF
   model once; audio stays local. The TUI and this Psychoscript Desktop GUI
   transcribe the recording on stop (batch); the server still supports the
   streaming RPCs for older clients. See
@@ -168,8 +199,8 @@ plugin can download the engine, model, and ffmpeg from its own settings.
 | **Linux Desktop** | `whisper.cpp` is the default engine. Open **Settings → OpenCode Dictate**, press **Install ffmpeg** if needed, choose a model, press **Download engine**, then **Check**. |
 | **Windows TUI** | Open `/ajustes-voz` → **Motor de dictado** → `whisper.cpp`. Install ffmpeg, choose the microphone, and press **Install whisper.cpp**. Win+H remains the zero-setup option. |
 | **Linux TUI** | Open `/ajustes-voz` and check/install whisper.cpp and ffmpeg. The first `/dictado` also offers to download what is missing. |
-| **Nemotron (Desktop/TUI)** | Settings → OpenCode Dictate → `Nemotron Streaming (local)` → **Download engine**. Desktop and TUI transcribe the recording on stop (batch). |
-| **macOS Desktop** | Install `ffmpeg` with `brew install ffmpeg`, grant microphone access, choose `Nemotron Streaming (local)`, and download the model. Apple Silicon uses Metal; Intel uses CPU. |
+| **Nemotron (Desktop/TUI)** | Settings → OpenCode Dictate → `Cohere / Nemotron (local)` → **Download engine**. Desktop and TUI transcribe the recording on stop (batch). |
+| **macOS Desktop** | Install `ffmpeg` with `brew install ffmpeg`, grant microphone access, choose `Cohere / Nemotron (local)`, and download the model. Apple Silicon uses Metal; Intel uses CPU. |
 
 **Desktop downloads only when you press the button.** The TUI offers a download
 dialog when you dictate without the engine installed.
@@ -256,7 +287,7 @@ Options in `opencode.jsonc`:
       "dictation": "winh",
       "micDevice": "",
       "threads": 0,
-      "nemotronModel": "q5_k_m",
+      "nemotronModel": "cohere-nano",
       "chunkMs": 240
     }
   }
@@ -285,7 +316,7 @@ Options in `opencode.jsonc`:
   available device.
 - `threads`: whisper.cpp threads. `0` uses about 80 % of the available CPUs
   (max 16). Set `2`, `4`, `8`, `12`, `16`, etc. to override it.
-- `nemotronModel`: `q8_0`, `q5_k_m` or `q4_k_m`.
+- `nemotronModel`: `cohere-nano`, `q8_0`, `q5_k_m` or `q4_k_m`.
 - `chunkMs`: Nemotron streaming chunk in milliseconds (`240`, `480`, `1120`).
 
 You can also change these options without editing JSON from `/ajustes-voz`. The
@@ -405,7 +436,7 @@ loaded.
   ```bash
   brew install ffmpeg
   ```
-- `Nemotron Streaming (local)` with the model downloaded from Settings.
+- `Cohere / Nemotron (local)` with the model downloaded from Settings.
 - Microphone permission: **System Settings → Privacy & Security → Microphone →
   OpenCode**.
 - Apple Silicon uses the Metal backend; Intel uses CPU.
@@ -514,13 +545,13 @@ immediately.
 | System.Speech | Windows, offline | Available |
 | Local WhisperX (WSL) | WSL2 + Python + CUDA + NVIDIA | Advanced · [guide](docs/whisperx.md) |
 | Native `whisper.cpp` | Windows/Linux, CPU, one-time download | Default on Linux; optional on Windows · [guide](docs/whispercpp.md) |
-| Nemotron Streaming (local) | Windows/Linux/macOS, CPU/Vulkan/Metal, 496–751 MB model | Optional · [guide](docs/nemotron.md) |
+| Cohere / Nemotron (local) | Windows/Linux/macOS, CPU/Vulkan/Metal, 496–751 MB models | Optional · [guide](docs/nemotron.md) |
 | Google Cloud Speech-to-Text | API key, internet | Roadmap |
 | OpenAI (`gpt-4o-transcribe`) | API key, internet | Roadmap |
 | Deepgram / AssemblyAI | API key, internet | Roadmap |
 
 Choose the engine in **Settings → OpenCode Dictate → Dictation engine**. On Linux
-`whisper.cpp` and `Nemotron Streaming (local)` appear; on Windows you get Win+H,
+`whisper.cpp` and `Cohere / Nemotron (local)` appear; on Windows you get Win+H,
 System.Speech, WhisperX, whisper.cpp and Nemotron.
 
 WhisperX, whisper.cpp and Nemotron are the only engines that require
@@ -535,7 +566,7 @@ on the roadmap will only require an API key.
 | Interface language | Automatic | Español, English, Português, Русский, 中文, or Français. The same language in Desktop and TUI. Automatic follows OpenCode's language in Desktop; in the TUI it uses `locale` (Spanish by default). |
 | Microphone | Automatic | Input device used for dictation. Refresh after connecting a new microphone. |
 | Microphone level | — | Tests the selected microphone and shows its input level. |
-| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, native `whisper.cpp`, or `Nemotron Streaming (local)`. On Linux: `whisper.cpp` or Nemotron. On macOS: Nemotron. |
+| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, native `whisper.cpp`, or `Cohere / Nemotron (local)`. On Linux: `whisper.cpp` or Nemotron. On macOS: Nemotron. |
 | Test Win+H | — | Windows only. Sends the shortcut and checks that Windows opens its dictation bar. |
 | Language | Automatic | `System.Speech` only. Automatic prefers the OpenCode language and falls back to any installed recognizer. Manual picks a recognizer installed in Windows. |
 | Minimum confidence | 0.4 | `System.Speech` only. Discards results with lower confidence. |
@@ -555,7 +586,7 @@ on the roadmap will only require an API key.
 | ffmpeg | — | Windows/Linux/macOS. Shows whether it is installed and offers **Install ffmpeg** (winget, system password, or Homebrew). |
 | Download engine | — | Windows/Linux. Downloads the official binary and the model to the plugin's local data folder. |
 | Check whisper.cpp | — | Windows/Linux. Shows whether the server and model are installed. |
-| Nemotron model | `Q5_K_M` | `Q8_0` (751 MB), `Q5_K_M` (560 MB) or `Q4_K_M` (496 MB). |
+| Cohere / Nemotron model | Cohere Transcribe 2 Nano | Cohere (503 MB, 14 languages), or Nemotron `Q8_0` (751 MB), `Q5_K_M` (560 MB) or `Q4_K_M` (496 MB). |
 | Nemotron language | Automatic | The 32 locales Nemotron 3.5 supports out of the box, including `ru-RU`, `zh-CN` and `fr-FR`. Automatic detects the language. Indonesian is not included; use whisper.cpp or WhisperX for Indonesian. |
 | Nemotron streaming chunk | 240 ms | 240, 480 or 1120 ms. Smaller is faster; larger can be more accurate. |
 | Download Nemotron | — | Downloads the GGUF model to the plugin's local data folder. |
@@ -808,7 +839,9 @@ src/
 ├── whispercpp/
 │   └── server.ts            Windows/Linux: download, persistent whisper-server, ffmpeg
 ├── nemotron/
-│   └── server.ts            Nemotron GGUF download, batch and streaming sessions
+│   ├── server.ts            Cohere and Nemotron GGUF download and transcription
+│   ├── client.ts            Starts and supervises the worker process
+│   └── worker.mjs           Runs transcribe.cpp outside the OpenCode server
 ├── tui.ts                   ./tui entry: commands and platform dispatch
 ├── languages.ts             Shared speech catalog and interface locales
 ├── tui/
@@ -844,7 +877,7 @@ Guides:
 - TUI (Windows, Linux, and WSL): [`docs/tui.md`](docs/tui.md).
 - WhisperX (Windows + WSL): [`docs/whisperx.md`](docs/whisperx.md).
 - whisper.cpp (native Windows and Linux): [`docs/whispercpp.md`](docs/whispercpp.md).
-- Nemotron Streaming (local): [`docs/nemotron.md`](docs/nemotron.md).
+- Cohere / Nemotron (local): [`docs/nemotron.md`](docs/nemotron.md).
 - Piper offline read-aloud: [`docs/piper.md`](docs/piper.md).
 
 ## Feedback

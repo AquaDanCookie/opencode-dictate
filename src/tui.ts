@@ -14,6 +14,7 @@ import { tuiTranslate } from "./tui/i18n.js"
 import { firstVoiceForLanguage, resolveVoiceLanguage, voicesForLanguage } from "./voice-language.js"
 import {
   languageLabel,
+  COHERE_LANGUAGES,
   NEMOTRON_LANGUAGES,
   SPEECH_LANGUAGES,
   uiLocale,
@@ -147,9 +148,11 @@ export default Plugin.define({
           : "whispercpp",
       micDevice: optionString("micDevice", ""),
       threads: Math.max(0, Math.min(32, Math.round(optionNumber("threads", 0)))),
-      nemotronModel: ["q8_0", "q5_k_m", "q4_k_m"].includes(optionString("nemotronModel", "q5_k_m"))
-        ? optionString("nemotronModel", "q5_k_m")
-        : "q5_k_m",
+      nemotronModel: ["cohere-nano", "q8_0", "q5_k_m", "q4_k_m"].includes(
+        optionString("nemotronModel", "cohere-nano"),
+      )
+        ? optionString("nemotronModel", "cohere-nano")
+        : "cohere-nano",
       chunkMs: Math.max(80, Math.min(2000, Math.round(optionNumber("chunkMs", 240)))),
     }
 
@@ -458,7 +461,7 @@ export default Plugin.define({
         if (!status.installed) {
           const accepted = await ui.dialog.confirm({
             title: "Nemotron",
-            message: tr("Falta el modelo Nemotron {model}. ¿Descargarlo ahora?", { model: settings.nemotronModel }),
+            message: tr("Falta el modelo {model}. ¿Descargarlo ahora?", { model: settings.nemotronModel }),
             label: { confirm: "Descargar", cancel: "Cancelar" },
           })
           if (!accepted) {
@@ -611,6 +614,9 @@ export default Plugin.define({
         recording = isWin
           ? await startWindowsRecording({ maxSeconds, device: settings.micDevice, ffmpeg: ffmpegCommand })
           : await startLinuxRecording({ maxSeconds })
+        if (settings.dictation === "nemotron") {
+          void rpc.nemotronWarm({ model: settings.nemotronModel }).catch(() => {})
+        }
         status?.setMode("recording")
         toast(tr("Grabando… Pulsa /dictado otra vez para parar (máx. {seconds}s).", { seconds: maxSeconds }), "info")
       } catch (error) {
@@ -881,7 +887,7 @@ export default Plugin.define({
           value: "dictation",
           description:
             settings.dictation === "nemotron"
-              ? "Nemotron Streaming (local)"
+              ? "Cohere / Nemotron (local)"
               : settings.dictation === "whispercpp"
                 ? "whisper.cpp (local)"
                 : "Windows Voice Typing (Win+H)",
@@ -998,7 +1004,7 @@ export default Plugin.define({
             options: [
               ...(isWin ? [{ title: "Windows Voice Typing (Win+H)", value: "winh" }] : []),
               { title: "whisper.cpp (local)", value: "whispercpp" },
-              { title: "Nemotron Streaming (local)", value: "nemotron" },
+              { title: "Cohere / Nemotron (local)", value: "nemotron" },
             ],
           })
           if (value) {
@@ -1016,6 +1022,7 @@ export default Plugin.define({
             title: "Modelo Nemotron",
             current: settings.nemotronModel,
             options: [
+              { title: "Cohere Transcribe 2 Nano", value: "cohere-nano", description: "503 MB · recomendado" },
               { title: "Q8_0", value: "q8_0", description: "751 MB · máxima precisión" },
               { title: "Q5_K_M", value: "q5_k_m", description: "560 MB · equilibrado" },
               { title: "Q4_K_M", value: "q4_k_m", description: "496 MB · más rápido" },
@@ -1085,7 +1092,7 @@ export default Plugin.define({
         if (choice === "nemotronInstall") {
           const accepted = await ui.dialog.confirm({
             title: "Nemotron",
-            message: tr("¿Descargar el modelo Nemotron {model}?", { model: settings.nemotronModel }),
+            message: tr("¿Descargar el modelo {model}?", { model: settings.nemotronModel }),
             label: { confirm: "Descargar", cancel: "Cancelar" },
           })
           if (!accepted) continue
@@ -1168,7 +1175,11 @@ export default Plugin.define({
         }
 
         if (choice === "language") {
-          const list = nemotronDictation ? NEMOTRON_LANGUAGES : SPEECH_LANGUAGES
+          const list = !nemotronDictation
+            ? SPEECH_LANGUAGES
+            : settings.nemotronModel === "cohere-nano"
+              ? SPEECH_LANGUAGES.filter((language) => COHERE_LANGUAGES.includes(language.code))
+              : NEMOTRON_LANGUAGES
           const value = await ui.dialog.select({
             title: "Idioma del dictado",
             current: settings.language,

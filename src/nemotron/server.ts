@@ -6,16 +6,36 @@ import { join } from "node:path"
 import { Readable, Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import type { Session, Stream, TranscribeModel } from "transcribe-cpp"
-import { baseLanguage, NEMOTRON_LOCALES, preferredLocale } from "../languages.js"
+import { baseLanguage, COHERE_LANGUAGES, NEMOTRON_LOCALES, preferredLocale } from "../languages.js"
 import { detectFfmpeg } from "../whispercpp/server.js"
+import { TranscribeWorker, WorkerExit, type WorkerModel } from "./client.js"
 
-const MODEL_BASE = "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/main"
+const MODEL_BASE = "https://huggingface.co/handy-computer"
+
+/** Under this length there is no word to recognize and the model invents one. */
+const MIN_SAMPLES = 16000 * 0.3
+
+interface Model {
+  file: string
+  size: number
+  repo?: string
+  languages?: readonly string[]
+  /** "clean" drops fillers, repetitions and false starts. */
+  style?: string
+}
 
 const MODELS = {
+  "cohere-nano": {
+    file: "cohere-transcribe-2.0-nano-Q8_0.gguf",
+    size: 503 * 1024 * 1024,
+    repo: "cohere-transcribe-2.0-nano-gguf",
+    languages: COHERE_LANGUAGES,
+    style: "clean",
+  },
   q8_0: { file: "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf", size: 751 * 1024 * 1024 },
   q5_k_m: { file: "nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf", size: 560 * 1024 * 1024 },
   q4_k_m: { file: "nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf", size: 496 * 1024 * 1024 },
-} as const
+} satisfies Record<string, Model>
 
 type ModelKey = keyof typeof MODELS
 
@@ -61,8 +81,22 @@ function rootDir(): string {
   return join(dataRoot(), "opencode-voice-dictation", "nemotron")
 }
 
+function modelInfo(key: ModelKey): Model {
+  return MODELS[key]
+}
+
+function modelUrl(key: ModelKey): string {
+  const { repo = "nemotron-3.5-asr-streaming-0.6b-gguf", file } = modelInfo(key)
+  return `${MODEL_BASE}/${repo}/resolve/main/${file}`
+}
+
+/** Languages of a model that is not limited to Nemotron's locales. */
+export function modelLanguages(model: string | undefined): readonly string[] | undefined {
+  return modelInfo(modelKey(model)).languages
+}
+
 function modelKey(model: string | undefined): ModelKey {
-  return model && model in MODELS ? (model as ModelKey) : "q5_k_m"
+  return model && model in MODELS ? (model as ModelKey) : "cohere-nano"
 }
 
 function modelPath(model: string | undefined): string {
@@ -119,7 +153,7 @@ export function resolveNemotronLanguage(
   const match = pool.find((code) => baseLanguage(code) === base)
   if (match) return match
 
-  throw new Error(`Nemotron does not support the language "${value}".`)
+  throw new Error(`The dictation model does not support the language "${value}".`)
 }
 
 function errorText(cause: unknown): string {
@@ -129,7 +163,7 @@ function errorText(cause: unknown): string {
 function runtimeHint(cause: unknown): string {
   const detail = errorText(cause)
   if (detail.includes("Cannot find package 'transcribe-cpp'") || detail.includes("ERR_MODULE_NOT_FOUND")) {
-    return `The local Nemotron runtime is not installed. Run "npm install" in the plugin folder and reload OpenCode. (${detail})`
+    return `The local transcription runtime is not installed. Run "npm install" in the plugin folder and reload OpenCode. (${detail})`
   }
   return detail
 }
@@ -255,6 +289,8 @@ async function toPcm(audio: string, mime: string): Promise<Float32Array> {
 export class NemotronEngine {
   private loaded: { key: ModelKey; model: TranscribeModel } | undefined
   private active: ActiveStream | undefined
+  private worker = new TranscribeWorker()
+  private workerModel: (WorkerModel & { key: ModelKey }) | undefined
   private error = ""
 
   private async runtime() {
@@ -283,6 +319,33 @@ export class NemotronEngine {
     }
   }
 
+  private async loadWorker(model: string | undefined, backend = "auto"): Promise<WorkerModel & { key: ModelKey }> {
+    const key = modelKey(model)
+    const file = modelPath(key)
+    if (!existsSync(file)) {
+      throw new Error("The dictation model is not installed. Open Settings and download it first.")
+    }
+
+    try {
+      this.workerModel = { ...(await this.worker.load(file, backend)), key }
+      return this.workerModel
+    } catch (cause) {
+      this.workerModel = undefined
+      if (cause instanceof WorkerExit && backend !== "cpu") return this.loadWorker(model, "cpu")
+      throw new Error(runtimeHint(cause))
+    }
+  }
+
+  /** Loads the model while the user is still speaking. */
+  async warm(model: string): Promise<{ ok: boolean; error: string }> {
+    try {
+      await this.loadWorker(model)
+      return { ok: true, error: "" }
+    } catch (cause) {
+      return { ok: false, error: errorText(cause) }
+    }
+  }
+
   async status(model: string): Promise<NemotronStatus> {
     const key = modelKey(model)
     let runtime = false
@@ -298,14 +361,14 @@ export class NemotronEngine {
       model: MODELS[key].file,
       size: MODELS[key].size,
       runtime,
-      backend: this.loaded?.model.backend ?? "",
+      backend: this.workerModel?.backend ?? this.loaded?.model.backend ?? "",
       error: this.error,
     }
   }
 
   /** Locales reported by the model already loaded in this process. */
   loadedLanguages(): string[] {
-    return this.loaded?.model.capabilities.languages ?? []
+    return this.workerModel?.languages ?? this.loaded?.model.capabilities.languages ?? []
   }
 
   async install(model: string): Promise<{ ok: boolean; model: string; error: string }> {
@@ -320,7 +383,7 @@ export class NemotronEngine {
 
     try {
       if (!existsSync(modelPath(key))) {
-        await download(`${MODEL_BASE}/${MODELS[key].file}`, modelPath(key), abort.signal, MODELS[key].file)
+        await download(modelUrl(key), modelPath(key), abort.signal, MODELS[key].file)
       }
       return { ok: true, model: MODELS[key].file, error: "" }
     } catch (cause) {
@@ -340,14 +403,28 @@ export class NemotronEngine {
     model: string
   }): Promise<NemotronResult> {
     if (this.active) this.cancel(this.active.id)
-    const model = await this.model(input.model)
     const pcm = await toPcm(input.audio, input.mime)
-    const result = await model.transcribe(pcm, {
-      language: resolveNemotronLanguage(input.language, model.capabilities.languages),
-      timestamps: "none",
-    })
+    if (pcm.length < MIN_SAMPLES) return { text: "", language: input.language }
 
-    return { text: result.text.trim(), language: result.language || input.language }
+    const run = async (backend?: string) => {
+      const model = await this.loadWorker(input.model, backend)
+      return this.worker.transcribe(
+        pcm,
+        resolveNemotronLanguage(input.language, model.languages),
+        modelInfo(model.key).style,
+      )
+    }
+
+    let result
+    try {
+      result = await run()
+    } catch (cause) {
+      // The recording is gone after this call, so a GPU crash is worth a retry.
+      if (!(cause instanceof WorkerExit)) throw cause
+      result = await run("cpu")
+    }
+
+    return { text: result.text.replace(/\s+/g, " ").trim(), language: result.language || input.language }
   }
 
   async start(input: { language: string; model: string }): Promise<string> {
@@ -406,6 +483,10 @@ export class NemotronEngine {
       this.loaded.model.dispose()
       this.loaded = undefined
     }
+    if (this.workerModel?.key === key) {
+      this.worker.stop()
+      this.workerModel = undefined
+    }
     try {
       rmSync(modelPath(key), { force: true })
       return { ok: true, error: "" }
@@ -415,6 +496,7 @@ export class NemotronEngine {
   }
 
   dispose(): void {
+    this.worker.stop()
     if (this.active) this.cancel(this.active.id)
     this.loaded?.model.dispose()
     this.loaded = undefined
