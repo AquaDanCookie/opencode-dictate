@@ -2,55 +2,135 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
-  publish:
-    runs-on: ubuntu-latest
+  build:
+    name: Build for ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-22.04
+          - platform: windows
+            os: windows-latest
+    env:
+      PLATFORM: ${{ matrix.platform }}
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - name: Install Node.js
+        uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
-          registry-url: "https://registry.npmjs.org"
 
-      - run: npm ci
-
-      - name: Check tag matches package.json
-        if: github.event_name == 'push'
+      - name: Check the source
         run: |
-          node -e "const pkg = require('./package.json'); const tag = process.env.GITHUB_REF_NAME.replace(/^v/, ''); if (pkg.version !== tag) { console.error('Tag ' + process.env.GITHUB_REF_NAME + ' does not match package.json ' + pkg.version); process.exit(1); }"
+          npm ci
+          npm run typecheck
 
-      - name: Publish to npm
+      - name: Run tests
+        if: matrix.platform == 'linux'
+        run: npm test
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          dir=stage/opencode-dictate
+          mkdir -p "$dir"
+          cp -r src gui docs package.json README.md LICENSE CHANGELOG.md "$dir/"
+          archive="opencode-dictate-${GITHUB_REF_NAME//\//-}-${PLATFORM}"
+          mkdir release
+          cd stage
+          if [ "$PLATFORM" = windows ]; then
+            7z a "../release/${archive}.zip" opencode-dictate
+          else
+            tar -czf "../release/${archive}.tar.gz" opencode-dictate
+          fi
+
+      - name: Install the Linux package as in the README
+        if: matrix.platform == 'linux'
+        run: |
+          set -euo pipefail
+          plugins="$RUNNER_TEMP/plugin sources"
+          mkdir -p "$plugins"
+          tar xzf release/*.tar.gz -C "$plugins"
+          cd "$plugins/opencode-dictate"
+          npm install --omit=dev --ignore-scripts
+
+      - name: Install the Windows package as in the README
+        if: matrix.platform == 'windows'
+        shell: powershell
+        run: |
+          $plugins = "$env:RUNNER_TEMP\plugin sources"
+          Expand-Archive (Get-Item release\*.zip).FullName $plugins -Force
+          cd $plugins\opencode-dictate
+          npm.cmd install --omit=dev --ignore-scripts
+          exit $LASTEXITCODE
+
+      - name: Load the installed plugin
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/plugin sources/opencode-dictate"
+          test -s "$(node -p "const e = require('./package.json').exports['./gui-experimental']; e.default ?? e")"
+          node --input-type=module -e "
+            const plugin = await import('./src/index.ts');
+            if (!plugin.default) throw new Error('no plugin export');
+            console.log('loaded', Object.keys(plugin));
+          "
+
+      - name: Upload build
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download builds
+        uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Read notes from the changelog
+        run: |
+          set -euo pipefail
+          awk -v head="## [${GITHUB_REF_NAME#v}]" '
+            index($0, "## ") == 1 { on = (index($0, head) == 1); next }
+            on
+          ' CHANGELOG.md > changes.md
+          if ! grep -q '[^[:space:]]' changes.md; then
+            echo "CHANGELOG.md has no notes for ${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+          { echo "## What's new"; cat changes.md; } > notes.md
+
+      - name: Publish GitHub release
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(node -p "require('./package.json').version")"
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "NPM_TOKEN is not configured; skipping npm publish."
-            exit 0
-          fi
-          if npm view "opencode-voice-dictation@$version" version >/dev/null 2>&1; then
-            echo "opencode-voice-dictation@$version is already published; skipping."
-            exit 0
-          fi
-          npm publish --provenance --access public
-
-      - name: Create GitHub release
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "Release $GITHUB_REF_NAME already exists."
-            exit 0
-          fi
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --title "OpenCode Dictate ${GITHUB_REF_NAME}" \
+            --notes-file notes.md \
+            --generate-notes \
+            --verify-tag

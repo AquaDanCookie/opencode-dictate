@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="TypeScript 5.9" src="https://emblem.xdan.cc/badge.svg?label=typescript&amp;message=5.9&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%238B7CF6&amp;icon=typescript">
-  <img alt="Platform: Windows, Linux and macOS" src="https://emblem.xdan.cc/badge.svg?label=platform&amp;message=Windows%20%2F%20Linux%20%2F%20macOS&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%238B7CF6&amp;icon=material-symbols:desktop-windows">
+  <img alt="Platform: Linux, Windows and macOS" src="https://emblem.xdan.cc/badge.svg?label=platform&amp;message=Linux%20%7C%20Windows%20%7C%20macOS&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%238B7CF6&amp;icon=material-symbols:desktop-windows">
   <img alt="License: MIT" src="https://emblem.xdan.cc/badge.svg?label=license&amp;message=MIT&amp;look=connected&amp;labelColor=%233D3D3D&amp;color=%238B7CF6&amp;icon=material-symbols:license">
 </p>
 
@@ -38,18 +38,30 @@ the original documentation, updated for the changes above.
 ## Install
 
 You need OpenCode 2.6.1 or newer. Download the archive from the
-[latest release](https://github.com/AquaDanCookie/opencode-dictate/releases/latest),
-then:
+[latest release](https://github.com/AquaDanCookie/opencode-dictate/releases/latest)
+and run the commands for your system in the folder you saved it to.
+
+Linux (macOS uses the same file):
 
 ```bash
 mkdir -p ~/.config/opencode/plugin-sources
-tar xzf opencode-dictate-v0.26.2-dictate.1.tar.gz -C ~/.config/opencode/plugin-sources
+tar xzf opencode-dictate-v0.26.2-dictate.2-linux.tar.gz -C ~/.config/opencode/plugin-sources
 cd ~/.config/opencode/plugin-sources/opencode-dictate
 npm install --omit=dev --ignore-scripts
 ```
 
+Windows, in PowerShell:
+
+```powershell
+$plugins = "$HOME\.config\opencode\plugin-sources"
+Expand-Archive opencode-dictate-v0.26.2-dictate.2-windows.zip $plugins -Force
+cd $plugins\opencode-dictate
+npm.cmd install --omit=dev --ignore-scripts
+```
+
 Add the folder to `plugins` in the global `opencode.jsonc`, using your own
-absolute path:
+absolute path. On Windows it looks like
+`file:///C:/Users/<you>/.config/opencode/plugin-sources/opencode-dictate`.
 
 ```jsonc
 {
