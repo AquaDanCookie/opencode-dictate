@@ -6,6 +6,7 @@ const { createSpeaker } = require("./speaker")
 const { createSettings } = require("./settings")
 const { sendVoiceTypingShortcut, startSystemSpeech, diagnoseSystemSpeech } = require("./dictation")
 const { errorMessage } = require("./errors")
+const { createAnswerCard } = require("./question")
 const { buildHotwords, buildWhisperPrompt, mergeTerms } = require("./terms")
 const { baseLanguage } = require("./languages")
 
@@ -226,6 +227,8 @@ module.exports = plugin.defineWindow((ctx) => {
   let whisperState = "idle"
   let recordingHandle
   let targetSessionKey
+  // The recording answers a question of the agent instead of going to the prompt.
+  let answering = false
 
   const currentSessionKey = () => {
     const session = Sessions.Routed()
@@ -278,9 +281,26 @@ module.exports = plugin.defineWindow((ctx) => {
     touch()
   }
 
-  const startSystem = () => {
+  const answerCard = createAnswerCard({
+    ctx,
+    ui,
+    services: { server: Server, sessions: Sessions, dialog: Dialog },
+    t,
+    touch,
+    isBusy: () => whisperState !== "idle" || systemStatus === "starting" || systemStatus === "listening",
+    isRecording: () => whisperState === "recording" || systemStatus === "starting" || systemStatus === "listening",
+    toggleDictation: () => toggle(),
+    onClose: () => {
+      if (whisperState === "recording") cancelLocal()
+      if (systemStatus === "starting" || systemStatus === "listening") stopSystem()
+    },
+  })
+
+  const startSystem = async () => {
     stopSystem()
     const gen = systemGeneration
+    answering = await answerCard.openPending()
+    if (gen !== systemGeneration) return
     const target = currentSessionKey()
     const savedPrefs = prefs.get()
     systemStatus = "starting"
@@ -306,6 +326,10 @@ module.exports = plugin.defineWindow((ctx) => {
           },
           onFinal(text) {
             if (gen !== systemGeneration) return
+            if (answering) {
+              answerCard.add(text)
+              return
+            }
             const current = currentSessionKey()
             if (target && current && current !== target) {
               showToast("error", t("error.title"), t("toast.discarded"))
@@ -356,7 +380,9 @@ module.exports = plugin.defineWindow((ctx) => {
 
   const toggleWindows = async () => {
     speaker.cancel()
-    Composer.Focus()
+    // Windows types into the field that has the keyboard.
+    if (await answerCard.openPending()) answerCard.focus()
+    else Composer.Focus()
     try {
       await sendVoiceTypingShortcut(Process)
       windowsActive = !windowsActive
@@ -381,8 +407,10 @@ module.exports = plugin.defineWindow((ctx) => {
     }
     speaker.cancel()
     targetSessionKey = currentSessionKey()
+    whisperState = "starting"
 
     try {
+      answering = await answerCard.openPending()
       const handle = await Audio.StartCaptureAsync({
         deviceId: recorder.get().deviceId || undefined,
         sampleRate: 16000,
@@ -391,6 +419,13 @@ module.exports = plugin.defineWindow((ctx) => {
         maxSeconds: 300,
       })
       if (!handle) throw new Error(t("error.mic"))
+      if (whisperState !== "starting" || (answering && !answerCard.isOpen())) {
+        // It was cancelled before the microphone opened.
+        handle.Cancel()
+        whisperState = "idle"
+        touch()
+        return
+      }
       recordingHandle = handle
       if (localMode() === "nemotron") {
         // Loads the model while the user speaks. Errors show up on transcribe.
@@ -497,6 +532,11 @@ module.exports = plugin.defineWindow((ctx) => {
         return
       }
 
+      if (answering) {
+        answerCard.add(text)
+        return
+      }
+
       const current = currentSessionKey()
       if (targetSessionKey && current && current !== targetSessionKey) {
         showToast("error", t("error.title"), t("toast.discarded"))
@@ -533,7 +573,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     if (systemStatus === "starting" || systemStatus === "listening") stopSystem()
-    else startSystem()
+    else void startSystem()
   }
 
   const read = () => {

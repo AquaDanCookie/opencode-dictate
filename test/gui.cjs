@@ -82,6 +82,8 @@ function makeEditor(initial) {
       Changed.Fire(text)
     },
     Version: () => version,
+    Focus() {},
+    Blur() {},
     Selection: () => ({ ...selection }),
     SetSelection(start, stop) {
       selection = { start: Number(start) || 0, stop: Number(stop) || 0 }
@@ -224,8 +226,10 @@ function makeHost(options = {}) {
 
   services.Server = {
     EncodeUri: (text) => encodeURIComponent(text),
-    async RequestAsync(method, path) {
-      calls.rpc.push({ kind: "http", method, path })
+    async RequestAsync(method, path, body) {
+      calls.rpc.push({ kind: "http", method, path, body })
+      const custom = options.http && options.http(method, path, body)
+      if (custom) return custom
       return {
         ok: true,
         json: {
@@ -367,9 +371,13 @@ function makeHost(options = {}) {
       calls.confirms.push(spec)
       return options.confirmValue === undefined ? true : options.confirmValue
     },
-    Open() {},
-    Close() {},
-    IsOpen: () => false,
+    Open(id) {
+      calls.openDialog = id
+    },
+    Close() {
+      calls.openDialog = undefined
+    },
+    IsOpen: (id) => calls.openDialog === id,
   }
 
   services.Workspace = {
@@ -400,6 +408,7 @@ function makeHost(options = {}) {
   const session = { id: "ses_1", serverId: "local", directory: "C:\\proj" }
   services.Sessions = {
     Routed: () => (options.noSession ? null : session),
+    Get: (id) => (options.sessions || {})[id] || (id === session.id ? session : null),
     List: () => [session, { id: "ses_2", serverId: "local", directory: "C:\\other" }],
     Changed: makeSignal(),
     RoutedChanged: makeSignal(),
@@ -549,6 +558,11 @@ function makeHost(options = {}) {
     AddSettingsPage(spec) {
       const contribution = { spec, Withdraw() {}, Refresh() {} }
       calls.settingsPage = contribution
+      return contribution
+    },
+    AddDialog(spec) {
+      const contribution = { spec, Withdraw() {}, Refresh() {} }
+      calls.dialog = contribution
       return contribution
     },
     AddSlot(spec) {
@@ -1184,6 +1198,141 @@ async function main() {
     await flush(20)
     assertEqual(rpcCalls(second, "recommendedDictation").length, 0, "keeps the model")
     assertEqual(rpcCalls(second, "nemotronInstall").length, 1, "tries again")
+  })
+
+  const QUESTIONS = {
+    id: "frm_1",
+    sessionID: "ses_1",
+    title: "Questions",
+    metadata: { kind: "question" },
+    fields: [
+      {
+        key: "q0",
+        type: "string",
+        description: "Which database?",
+        options: [
+          { value: "Postgres (Recommended)", label: "Postgres (Recommended)" },
+          { value: "SQLite", label: "SQLite" },
+        ],
+      },
+      { key: "q1", type: "multiselect", description: "Which extras?", options: [{ value: "Backups", label: "Backups" }] },
+    ],
+  }
+
+  /** A host where the agent waits for an answer. `heard` is what each dictation returns. */
+  const asking = async ({ forms = [QUESTIONS], heard = [], reply, ...options } = {}) => {
+    const queue = [...heard]
+    const host = await boot({
+      stores: { engine: { mode: "nemotron" }, tts: { engine: "system" } },
+      http: (method, path) => {
+        if (path === "/api/form") return { ok: true, json: { data: forms } }
+        if (path.endsWith("/reply")) return reply ? reply() : { ok: true, status: 204, text: "" }
+        return undefined
+      },
+      rpc: { nemotronTranscribe: () => ({ text: queue.shift() || "", language: "en" }) },
+      ...options,
+    })
+    const pill = host.calls.pills.find((entry) => entry.spec.id === "dictate").spec
+    const card = () => host.calls.dialog.spec.render(view)
+    const button = (key) => collectType(card(), "button").find((node) => node.props.key === key)
+    const dictate = async () => {
+      pill.run()
+      await flush(20)
+      pill.run()
+      await flush(30)
+    }
+    const replies = () => host.calls.rpc.filter((entry) => entry.kind === "http" && entry.method === "POST")
+    return { host, pill, card, button, dictate, replies }
+  }
+
+  await test("dictating while the agent asks answers the question, not the prompt", async () => {
+    const { host, card, button, dictate, replies } = await asking({ heard: ["Use the one we have.", "Backups."] })
+    await dictate()
+    assertEqual(host.calls.openDialog, "answer")
+    assertEqual(collectType(card(), "field")[0].props.editor.Text(), "Use the one we have.")
+    button("next").props.onPress()
+    assertEqual(collectType(card(), "field")[0].props.editor.Text(), "", "each question has its own text")
+    await dictate()
+    assert(collectType(card(), "checkbox")[0].props.checked, "a spoken option is ticked")
+    button("next").props.onPress()
+    await flush(20)
+    assertEqual(replies()[0].path, "/api/session/ses_1/form/frm_1/reply")
+    assertEqual(JSON.stringify(replies()[0].body), JSON.stringify({ answer: { q0: "Use the one we have.", q1: ["Backups"] } }))
+    assertEqual(host.calls.openDialog, undefined, "closed")
+    assertEqual(host.calls.composer.inserted || "", "", "prompt untouched")
+  })
+
+  await test("a spoken option name selects it, and typing replaces it", async () => {
+    const { card, dictate } = await asking({ heard: ["Postgres."] })
+    await dictate()
+    const radios = () => collectType(card(), "radio").map((node) => node.props.checked)
+    assertEqual(JSON.stringify(radios()), "[true,false]")
+    const { editor } = collectType(card(), "field")[0].props
+    assertEqual(editor.Text(), "")
+    editor.SetText("MariaDB")
+    assertEqual(JSON.stringify(radios()), "[false,false]")
+    collectType(card(), "radio")[1].props.onChange()
+    assertEqual(editor.Text(), "")
+    assertEqual(JSON.stringify(radios()), "[false,true]")
+  })
+
+  await test("an answer that fails to send stays in the card", async () => {
+    const single = { ...QUESTIONS, fields: QUESTIONS.fields.slice(0, 1) }
+    const { host, card, button, dictate } = await asking({
+      forms: [single],
+      heard: ["Keep it"],
+      reply: () => ({ ok: false, status: 409, text: "", json: { message: "already answered" } }),
+    })
+    await dictate()
+    button("next").props.onPress()
+    await flush(20)
+    assertEqual(host.calls.openDialog, "answer")
+    assertEqual(collectType(card(), "field")[0].props.editor.Text(), "Keep it")
+    assert(JSON.stringify(card()).includes("already answered"), "shows why")
+  })
+
+  await test("closing the card stops the recording and sends nothing", async () => {
+    const { host, pill, dictate, replies } = await asking({ heard: ["later"] })
+    pill.run()
+    await flush(20)
+    assertEqual(pill.show().label, "Grabando…")
+    host.calls.dialog.spec.onDismiss()
+    assertEqual(pill.show().label, "Dictar")
+    assertEqual(replies().length, 0)
+    await dictate()
+    assertEqual(host.calls.openDialog, "answer", "it can be opened again")
+  })
+
+  await test("a question of a subagent is answered in its own session", async () => {
+    const { button, dictate, replies } = await asking({
+      forms: [{ ...QUESTIONS, sessionID: "ses_child", fields: QUESTIONS.fields.slice(0, 1) }],
+      sessions: { ses_child: { id: "ses_child", parentId: "ses_1" } },
+      heard: ["Yes"],
+    })
+    await dictate()
+    button("next").props.onPress()
+    await flush(20)
+    assertEqual(replies()[0].path, "/api/session/ses_child/form/frm_1/reply")
+  })
+
+  await test("questions of other sessions and other forms leave dictation in the prompt", async () => {
+    const { host, dictate } = await asking({
+      forms: [
+        { ...QUESTIONS, sessionID: "ses_other" },
+        { ...QUESTIONS, metadata: { kind: "mcp" } },
+      ],
+      heard: ["to the prompt"],
+    })
+    await dictate()
+    assertEqual(host.calls.openDialog, undefined)
+    assertEqual(host.calls.composer.inserted, "to the prompt")
+  })
+
+  await test("Win+H types into the card while the agent asks", async () => {
+    const { host, pill } = await asking({ stores: { engine: { mode: "windows" }, tts: { engine: "system" } } })
+    pill.run()
+    await flush(20)
+    assertEqual(host.calls.openDialog, "answer")
   })
 
   await test("Nemotron on Desktop uses batch transcription", async () => {

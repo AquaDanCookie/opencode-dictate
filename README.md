@@ -49,7 +49,7 @@ Linux (macOS uses the same file):
 
 ```bash
 mkdir -p ~/.config/opencode/plugin-sources
-tar xzf opencode-dictate-v0.26.2-dictate.4-linux.tar.gz -C ~/.config/opencode/plugin-sources
+tar xzf opencode-dictate-v0.26.2-dictate.5-linux.tar.gz -C ~/.config/opencode/plugin-sources
 cd ~/.config/opencode/plugin-sources/opencode-dictate
 npm install --omit=dev --ignore-scripts
 ```
@@ -58,7 +58,7 @@ Windows, in PowerShell:
 
 ```powershell
 $plugins = "$HOME\.config\opencode\plugin-sources"
-Expand-Archive opencode-dictate-v0.26.2-dictate.4-windows.zip $plugins -Force
+Expand-Archive opencode-dictate-v0.26.2-dictate.5-windows.zip $plugins -Force
 cd $plugins\opencode-dictate
 npm.cmd install --omit=dev --ignore-scripts
 ```
@@ -125,6 +125,9 @@ can pick the unprocessed device in **Settings → OpenCode Dictate → Microphon
 - **Dictation**: click the pill, speak, and click it again. The text appears in the
   prompt. It runs on your computer. On Windows you can switch to Windows 11 voice
   typing (Win+H) or `System.Speech` in Settings.
+- **Answering questions**: press the pill while OpenCode asks you something and the
+  question opens in a card that is already recording. Your words become the
+  answer, and saying the name of an option selects it. Check it and press Send.
 - **Read aloud**: press `Ctrl+Shift+L` and the last response is spoken. In Desktop, an
   overlay shows the full transcript, highlights the word being read, and lets
   you click any word to continue from there.
@@ -851,6 +854,7 @@ src/
     ├── plugin.toml          manifest: id, contract, capabilities, stores
     ├── init.js              window half: pills, commands, settings page, dictation
     ├── settings.js          declarative ui.* settings page
+    ├── question.js          card that answers the agent's questions by voice
     ├── speaker.js           read-aloud over the host Audio service
     ├── dictation.js         Win+H / System.Speech via host Process service
     ├── i18n.js              plugin catalog translator

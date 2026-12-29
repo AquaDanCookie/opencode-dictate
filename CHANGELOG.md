@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.26.2-dictate.5] (2026-12-29)
+
+### Added
+
+- Dictation works on the questions OpenCode asks. Press Dictate while a question is
+  open and it appears in a card that is already recording. Your words become the
+  answer, saying an option's name selects it, and with several questions you go
+  through them before sending.
+
+### Fixed
+
+- Dictating while a question was open typed into the prompt behind it.
+
 ## [0.26.2-dictate.4] (2026-12-28)
 
 ### Added
